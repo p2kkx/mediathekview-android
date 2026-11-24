@@ -1,0 +1,1199 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediathekView</title>
+<style>
+  :root { --bg:#101820; --card:#1b2733; --fg:#f2f2f2; --dim:#9fb0c0; --accent:#ff6b00; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.25 sans-serif; padding:12px 36px 36px; }
+  h1 { margin:0 6px 0 0; font-size:19px; color:var(--accent); }
+  .row { display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  #frow { gap:6px; }
+  #frow button { padding:5px 10px; font-size:16px; }
+  form#f { width:100%; flex-wrap:nowrap; }
+  input { flex:1 1 auto; min-width:0; font-size:20px; padding:6px 14px; border-radius:10px; border:3px solid transparent;
+          background:var(--card); color:var(--fg); }
+  button { font-size:17px; padding:5px 14px; border-radius:10px; border:3px solid transparent;
+           background:var(--card); color:var(--fg); }
+  button.on { background:#3a2a1a; color:var(--accent); }
+  button.run { background:var(--accent); color:#101820; font-weight:bold; }
+  input:focus, button:focus { outline:none; border-color:var(--accent); background:#26384a; }
+  .item { display:block; width:100%; text-align:left; border-radius:8px; }
+  .meta { color:var(--dim); font-size:11px; line-height:1.2; }
+  .title { font-size:15px; line-height:1.2; }
+  .bar { display:inline-block; vertical-align:middle; width:56px; height:3px; margin-left:8px;
+         background:#3a4a5a; border-radius:2px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .bar.done i { background:#4caf50; }
+  #status { color:var(--dim); margin:8px 0; font-size:13px; }
+  #overlay { position:fixed; inset:0; background:#0a1016; padding:48px 120px; overflow:auto; z-index:50; }
+  #overlay h2 { margin:0 0 12px; font-size:22px; color:var(--accent); }
+  #overlay button { display:block; width:100%; text-align:left; margin-bottom:8px; }
+  .tgl { margin-left:auto; }
+  /* tile view: preview images instead of titles */
+  #list.tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px; }
+  .tile { position:relative; display:block; width:100%; padding:0; margin:0; overflow:hidden; text-align:left;
+          border-radius:8px; background:#16212c; }
+  .tile::before { content:''; display:block; padding-top:56.25%; }
+  .tile > img { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .25s; }
+  .tile.hasimg > img { opacity:1; }
+  .tile .bd { z-index:2; position:absolute; font-size:10px; line-height:1; padding:2px 5px; border-radius:4px; background:rgba(0,0,0,.65); color:#fff; }
+  .tile .tl { left:5px; top:5px; }
+  .tile .tr { right:5px; top:5px; }
+  .tile .cap { position:absolute; left:0; right:0; bottom:0; padding:14px 6px 6px; font-size:11px; line-height:1.2;
+               background:linear-gradient(to top, rgba(0,0,0,.92), rgba(0,0,0,0)); }
+  .tile.hasimg .cap { display:none; }
+  .tile.hasimg:focus .cap { display:block; }
+  .tile .pbar { position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(0,0,0,.45); }
+  .tile .pbar i { display:block; height:100%; background:var(--accent); }
+  .tile .pbar.done i { background:#4caf50; }
+  .tile:focus { background:#26384a; }
+  #list.live { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; }
+  #list.live .item { margin:0; }
+  .lg { display:flex; align-items:center; justify-content:center; background:#f1f3f6; border-radius:5px; padding:3px 6px; box-sizing:border-box; }
+  .lg img { display:block; max-width:100%; max-height:100%; }
+  .lg.sm { position:absolute; left:5px; top:5px; width:50px; height:26px; z-index:3; }
+  .lg.big { position:absolute; inset:0; border-radius:0; padding:10px 26px 26px; z-index:1; }
+  .tile:not(.hasimg) .lg.sm, .irow .pic:not(.hasimg) .lg.sm { display:none; }
+  .tile.hasimg .lg.big, .irow .pic.hasimg .lg.big { display:none; }
+  .tile.live .cap { display:block !important; z-index:2; }
+  .irow .pic .pbar { z-index:2; }
+  .lrow { display:flex; align-items:center; gap:8px; }
+  .lrow .lg { flex:none; width:52px; height:30px; }
+  .lrow .nm { min-width:0; }
+  .lrow .nm b { display:block; font-weight:normal; }
+  .lrow .nm span { display:block; font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* image list: preview left, details and info text right */
+  .irow { display:flex; align-items:stretch; gap:10px; width:100%; padding:4px; margin:0 0 6px; text-align:left; border-radius:8px; background:#16212c; }
+  .irow:focus { background:#26384a; }
+  .irow .pic { position:relative; flex:none; width:176px; overflow:hidden; border-radius:6px; background:#0f1822; }
+  .irow .pic::before { content:''; display:block; padding-top:56.25%; }
+  .irow .pic > img { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .25s; }
+  .irow .pic.hasimg > img { opacity:1; }
+  .irow .pic .bd { z-index:2; position:absolute; font-size:10px; line-height:1; padding:2px 5px; border-radius:4px; background:rgba(0,0,0,.65); color:#fff; right:4px; top:4px; }
+  .irow .pic .pbar { position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(0,0,0,.45); }
+  .irow .pic .pbar i { display:block; height:100%; background:var(--accent); }
+  .irow .pic .pbar.done i { background:#4caf50; }
+  .irow .info { flex:1 1 auto; min-width:0; }
+  .irow .title { font-size:15px; }
+  .irow .meta { font-size:11px; color:var(--dim); margin-top:2px; }
+  .irow .desc { font-size:12px; line-height:1.3; color:#b8c4d0; margin-top:4px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  #bView { min-width:48px; text-align:center; }
+  .row2 { display:flex; gap:8px; margin-bottom:8px; }
+  .row2 > button { margin:0 !important; }
+  .row2 > button:first-child { flex:1; }
+  .row2 > .sidebtn { flex:none; width:auto !important; }
+  #overlay .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  #overlay .grid button { margin:0; }
+  #lock { position:fixed; inset:0; background:#0a1016; padding:48px 120px; overflow:auto; z-index:100; }
+  #lock h2, #overlay h2 { color:var(--accent); }
+  body.locked > *:not(#lock) { display:none !important; }
+  .dots { font-size:34px; letter-spacing:10px; margin:10px 0 14px; }
+  .pad { display:grid; grid-template-columns:repeat(3, 120px); gap:8px; margin-bottom:10px; }
+  .pad button { text-align:center; font-size:26px; padding:10px 0; margin:0; }
+  #overlay .pad button, #lock .pad button { display:block; width:auto; margin:0; text-align:center; }
+
+  /* ---- phone layout ---- */
+  body { font-size:16px; padding:8px 10px 28px; -webkit-tap-highlight-color:transparent; }
+  #tabs { display:block; margin-bottom:8px; white-space:normal; }
+  #brand { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  #logo { width:34px; height:19px; margin:0; }
+  h1 { margin:0; font-size:19px; }
+  #nav { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
+  #nav::-webkit-scrollbar { display:none; }
+  #nav button { flex:none; padding:8px 14px; }
+  #tabs [data-tab="search"] { margin-left:0; }
+  button { font-size:16px; padding:8px 14px; min-height:40px; }
+  input { font-size:17px; padding:8px 12px; min-width:0; }
+  #frow { gap:6px; }
+  #frow button { padding:8px 12px; font-size:15px; }
+  .tgl { margin-left:auto; }
+  input:focus { border-color:var(--accent); }
+  button:focus { outline:none; border-color:transparent; background:var(--card); }
+  button.on:focus { background:#3a2a1a; }
+  button.run:focus { background:var(--accent); }
+  button:active { background:#26384a; }
+  .item { padding:8px 12px; margin-bottom:5px; }
+  .item:focus { background:var(--card); }
+  .title { font-size:16px; }
+  .meta { font-size:12px; }
+  #list.tiles { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; }
+  .tile:focus, .irow:focus { background:#16212c; }
+  .tile .cap { font-size:12px; }
+  .irow .pic { width:128px; }
+  .irow .title { font-size:15px; }
+  .irow .meta { font-size:11px; }
+  .irow .desc { font-size:12px; -webkit-line-clamp:3; }
+  .lg.sm { width:42px; height:22px; }
+  #overlay, #lock { padding:20px 14px; }
+  #overlay .grid { grid-template-columns:1fr 1fr; }
+  .pad { grid-template-columns:repeat(3, 1fr); max-width:340px; }
+  .pad button { min-height:56px; }
+  .dots { font-size:30px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="tabs">
+ <div id="brand">
+  <svg id="logo" viewBox="95 38 190 104" aria-hidden="true">
+    <path fill="#FF6B00" d="M105,45 L105,135 L178,90z"/>
+    <path fill="#fff" d="M192,62h88v13h-88z M192,84h66v13h-66z M192,106h80v13h-80z"/>
+  </svg>
+  <h1>MediathekView</h1>
+ </div>
+ <div id="nav">
+  <button data-tab="search">Suche</button>
+  <button data-tab="live">Live</button>
+  <button data-tab="favs">Favoriten</button>
+  <button data-tab="playlist">Playlist</button>
+  <button data-tab="saved">Gespeichert</button>
+  <button data-tab="timer">Timer</button>
+  <button id="qual"></button>
+  <button id="bView" title="Ansicht wechseln (Liste / Kacheln / Bildliste)"></button>
+ </div>
+</div>
+
+<div id="searchbar">
+  <form id="f" class="row">
+    <input id="q" type="search" placeholder="Suchen (Titel oder Thema)" autocomplete="off" enterkeyhint="search">
+    <button id="bReset" type="button" class="hidden" title="Suche und Filter zurücksetzen">✕</button>
+    <button id="bGo" type="submit">Suchen</button>
+  </form>
+  <div class="row" id="frow">
+    <button id="bChan"></button>
+    <button id="bLen"></button>
+    <button id="bSort"></button>
+    <button id="bSave">★ Speichern</button>
+    <button id="bAll">▶ Alle abspielen</button>
+  </div>
+</div>
+<div id="toolbar" class="row hidden"></div>
+<div id="status"></div>
+<div id="list"></div>
+<button id="more" class="item hidden">Mehr laden</button>
+<div id="overlay" class="hidden"></div>
+<div id="lock" class="hidden"></div>
+
+<script>
+(function () {
+  // Touch screen: focus calls (kept from the D-pad logic) must never scroll the page around.
+  var nativeFocus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (o) { nativeFocus.call(this, o || { preventScroll: true }); };
+  var PAGE = 25, PLAY_ALL_MAX = 100;
+  var CHANNELS = ['ARD', 'ZDF', '3Sat', 'ARTE.DE', 'ARD-alpha', 'BR', 'DW', 'Funk.net', 'HR', 'KiKA',
+    'MDR', 'NDR', 'ONE', 'ORF', 'PHOENIX', 'Radio Bremen TV', 'RBB', 'SR', 'SRF', 'SWR',
+    'tagesschau24', 'WDR', 'ZDF-tivi', 'ZDFinfo', 'ZDFneo'];
+  var LENGTHS = [
+    { label: 'Alle', min: 0, max: 0 },
+    { label: 'bis 10 min', min: 0, max: 600 },
+    { label: 'bis 30 min', min: 0, max: 1800 },
+    { label: 'ab 10 min', min: 600, max: 0 },
+    { label: 'ab 30 min', min: 1800, max: 0 },
+    { label: 'ab 60 min', min: 3600, max: 0 }
+  ];
+  var QUALITIES = ['HD', 'Normal', 'Niedrig'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var qEl = $('q'), listEl = $('list'), statusEl = $('status'), moreEl = $('more'),
+      overlayEl = $('overlay'), toolbarEl = $('toolbar');
+
+  // ---- persistence (native SharedPreferences) ----
+  function load(key, def) {
+    try { var v = Android.getStore(key); return v ? JSON.parse(v) : def; } catch (e) { return def; }
+  }
+  function save(key, val) { Android.setStore(key, JSON.stringify(val)); }
+
+  var favs = load('favs', []);          // items
+  var playlist = load('playlist', []);  // items
+  var saved = load('saved', []);        // {name, query, channels, len, sort}
+  var quality = load('quality', 0);
+  var viewMode = load('view', 'list');   // 'list', 'tiles' or 'rows' (image list)
+  var progress = load('progress', {});  // id -> [positionMs, durationMs], written by the player
+
+  // The last search settings (text, senders, length, sort) are restored on every start.
+  var DEFAULT_FILTER = { query: '', channels: [], len: 0, sort: 'desc' };
+  var filter = (function () {
+    var f = load('filter', {});
+    return {
+      query: typeof f.query === 'string' ? f.query : '',
+      channels: Array.isArray(f.channels) ? f.channels.filter(function (c) { return CHANNELS.indexOf(c) >= 0; }) : [],
+      len: f.len >= 0 && f.len < LENGTHS.length ? f.len : 0,
+      sort: f.sort === 'asc' ? 'asc' : 'desc'
+    };
+  })();
+  function isDefaultFilter() {
+    return !filter.query && !filter.channels.length && !filter.len && filter.sort === 'desc';
+  }
+  var tab = 'search';
+  var search = { offsets: {}, results: [], total: 0, more: false, loading: false, token: 0 };
+
+  // ---- native bridge ----
+  var cbs = {}, seq = 0;
+  window.onNative = function (id, payload) {
+    var cb = cbs[id]; delete cbs[id];
+    if (cb) cb(JSON.parse(payload));
+  };
+  function api(body, done) {
+    var id = 'c' + (++seq);
+    cbs[id] = done;
+    Android.search(JSON.stringify(body), id);
+  }
+
+  // ---- search: one request per selected channel, merged client-side ----
+  // (the server ANDs terms, and "ARD" also matches "ARD-alpha", so exact channel is re-checked here)
+  function runSearch(f, offsets, n, done) {
+    var chans = f.channels.length ? f.channels : [null];
+    var l = LENGTHS[f.len];
+    var raw = [], totals = {}, pending = chans.length, error = null;
+    chans.forEach(function (ch) {
+      var key = ch || '*';
+      var body = { queries: [], sortBy: 'timestamp', sortOrder: f.sort, future: false,
+                   offset: offsets[key] || 0, size: n };
+      if (f.query) body.queries.push({ fields: ['title', 'topic'], query: f.query });
+      if (ch) body.queries.push({ fields: ['channel'], query: ch });
+      if (l.min) body.duration_min = l.min;
+      if (l.max) body.duration_max = l.max;
+      api(body, function (res) {
+        if (res.err || !res.result) error = res.err || 'Serverfehler';
+        else {
+          totals[key] = res.result.queryInfo.totalResults;
+          res.result.results.forEach(function (it) { raw.push({ key: key, ch: ch, it: it }); });
+        }
+        if (--pending === 0) finish();
+      });
+    });
+    function finish() {
+      if (error) { done({ err: error }); return; }
+      raw.sort(function (a, b) {
+        return f.sort === 'desc' ? b.it.timestamp - a.it.timestamp : a.it.timestamp - b.it.timestamp;
+      });
+      var taken = raw.slice(0, n), next = {}, total = 0, any = false, items = [];
+      Object.keys(offsets).forEach(function (k) { next[k] = offsets[k]; });
+      taken.forEach(function (r) {
+        next[r.key] = (next[r.key] || 0) + 1;
+        if (!r.ch || r.it.channel.toLowerCase() === r.ch.toLowerCase()) items.push(slim(r.it));
+      });
+      Object.keys(totals).forEach(function (k) {
+        total += totals[k];
+        if ((next[k] || 0) < totals[k]) any = true;
+      });
+      done({ items: items, offsets: next, total: total, more: any });
+    }
+  }
+
+  function slim(it) {
+    return { id: it.id, channel: it.channel, topic: it.topic, title: it.title,
+             timestamp: it.timestamp, duration: it.duration, url_website: it.url_website,
+             url_video: it.url_video, url_video_hd: it.url_video_hd, url_video_low: it.url_video_low,
+             description: (it.description || '').slice(0, 300) };
+  }
+
+  // ---- helpers ----
+  function fmtDur(s) {
+    if (!s) return '';
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? h + ' h ' + m + ' min' : m + ' min';
+  }
+  function fmtDate(ts) { return new Date(ts * 1000).toLocaleDateString('de-DE'); }
+  function isFav(it) { return favs.some(function (f) { return f.id === it.id; }); }
+  // Live streams of the public broadcasters (open HLS, checked 2026-11-24). Some are geo-limited to Germany.
+  var LIVE = [
+    ['Das Erste', 'https://daserste-live.ard-mcdn.de/daserste/live/hls/int/master.m3u8', 'daserste', 'daserste'],
+    ['ZDF', 'https://zdf-hls-15.akamaized.net/hls/live/2016498/de/high/master.m3u8', 'zdf', 'zdf'],
+    ['3sat', 'https://zdf-hls-18.akamaized.net/hls/live/2016501/dach/high/master.m3u8', '3sat', '3sat'],
+    ['ARTE', 'https://artesimulcast.akamaized.net/hls/live/2030993/artelive_de/index.m3u8', 'arte', 'arte'],
+    ['phoenix', 'https://zdf-hls-19.akamaized.net/hls/live/2016502/de/high/master.m3u8', 'phoenix', 'phoenix'],
+    ['tagesschau24', 'https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8', 'tagesschau24', 'tagesschau24'],
+    ['ZDFneo', 'https://zdf-hls-16.akamaized.net/hls/live/2016499/de/high/master.m3u8', 'zdfneo', 'zdfneo'],
+    ['ZDFinfo', 'https://zdf-hls-17.akamaized.net/hls/live/2016500/de/high/master.m3u8', 'zdfinfo', 'zdfinfo'],
+    ['KiKA', 'https://kikahls.akamaized.net/hls/live/2022690/livetvkika_ww/master.m3u8', 'kika', 'kika'],
+    ['ARD alpha', 'https://mcdn.br.de/br/fs/ard_alpha/hls/de/master.m3u8', 'alpha', 'alpha'],
+    ['BR Süd', 'https://mcdn.br.de/br/fs/bfs_sued/hls/de/master.m3u8', 'br', 'br'],
+    ['BR Nord', 'https://mcdn.br.de/br/fs/bfs_nord/hls/de/master.m3u8', 'br', 'br'],
+    ['hr-fernsehen', 'https://hrhls.akamaized.net/hls/live/2024525/hrhls/index.m3u8', 'hr', 'hr'],
+    ['MDR Sachsen', 'https://mdrtvsnhls.akamaized.net/hls/live/2016928/mdrtvsn/index.m3u8', 'mdr', 'mdr'],
+    ['MDR Sachsen-Anh.', 'https://mdrtvsahls.akamaized.net/hls/live/2016879/mdrtvsa/index.m3u8', 'mdr', 'mdr'],
+    ['NDR Fernsehen', 'https://mcdn.ndr.de/ndr/hls/ndr_fs/ndr_hh/master.m3u8', 'ndr', 'ndr'],
+    ['NDR Niedersachsen', 'https://mcdn.ndr.de/ndr/hls/ndr_fs/ndr_nds/master.m3u8', 'ndr', 'ndr'],
+    ['NDR Schleswig-Holstein', 'https://mcdn.ndr.de/ndr/hls/ndr_fs/ndr_sh/master.m3u8', 'ndr', 'ndr'],
+    ['NDR Mecklenburg-Vorp.', 'https://mcdn.ndr.de/ndr/hls/ndr_fs/ndr_mv/master.m3u8', 'ndr', 'ndr'],
+    ['Radio Bremen', 'https://rbhlslive.akamaized.net/hls/live/2020435/rbfs/master.m3u8', 'radiobremen', 'radiobremen'],
+    ['rbb Berlin', 'https://rbb-hls-berlin.akamaized.net/hls/live/2017824/rbb_berlin/index.m3u8', 'rbb', 'rbb'],
+    ['rbb Brandenburg', 'https://rbb-hls-brandenburg.akamaized.net/hls/live/2017825/rbb_brandenburg/master.m3u8', 'rbb', 'rbb'],
+    ['SR Fernsehen', 'https://srfs.akamaized.net/hls/live/689649/srfsgeo/index.m3u8', 'sr', 'sr'],
+    ['SWR BW', 'https://swrbwd-hls.akamaized.net/hls/live/2018672/swrbwd/master.m3u8', 'swr', 'swr'],
+    ['SWR RP', 'https://swrrpd-hls.akamaized.net/hls/live/2018676/swrrpd/master.m3u8', 'swr', 'swr'],
+    ['WDR Fernsehen', 'https://wdr-live.ard-mcdn.de/wdr/live/hls/de/master.m3u8', 'wdr', 'wdr'],
+    ['DW English', 'https://amg01644-amg01644c1-amgplt0343.playout.now3.amagi.tv/ts-eu-w1-n2/playlist/amg01644-amg01644c1-amgplt0343/playlist.m3u8', 'dw', null],
+    ['ORF 1', 'https://test02.mdn.ors.at/orf/orf1/qxa/manifest.m3u8', 'orf1', 'orf1'],
+    ['ORF III', 'https://orf3.mdn.ors.at/orf/orf3/qxa/manifest.m3u8', 'orf3', 'orf3'],
+    ['ORF Sport+', 'https://test02.mdn.ors.at/orf/orfs/qxa/manifest.m3u8', 'orfsport', 'orfsport'],
+    ['Sport1', 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/sport1/live.livx/playlist.m3u8', 'sport1', 'sport1'],
+    ['NRWision', 'https://fms.nrwision.de/live/ngrp:livestreamHD.stream/playlist.m3u8', 'nrwision', null],
+    ['Regio TV Stuttgart', 'https://regiotv-s.iptv-playoutcenter.de/regiotv-s/regiotv-s.stream_1/playlist.m3u8', 'regiotvs', null],
+    ['Sachsen Fernsehen Leipzig', 'https://leipzig.iptv-playoutcenter.de/leipzig/leipzigfernsehen.stream_1/playlist.m3u8', 'sachsenl', null],
+    ['Sachsen Fernsehen Chemnitz', 'https://chemnitz.iptv-playoutcenter.de/chemnitz/chemnitzfernsehen.stream_1/playlist.m3u8', 'sachsenc', null],
+    ['Sachsen Fernsehen Dresden', 'https://dresden.iptv-playoutcenter.de/dresden/dresdenfernsehen.stream_1/playlist.m3u8', 'sachsend', null],
+    ['Franken Fernsehen', 'https://frankentv.iptv-playoutcenter.de/frankentv/frankentv.stream_1/playlist.m3u8', 'franken', null],
+    ['Oberpfalz TV', 'https://oberpfalztv.iptv-playoutcenter.de/oberpfalztv/oberpfalztv.stream_1/playlist.m3u8', 'oberpfalz', null],
+    ['SRF info', 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/srf_info/live.livx/playlist.m3u8', 'srfinfo', null]
+  ].map(function (c) { return { live: true, id: '', title: c[0] + ' (live)', channel: c[0], url_video: c[1], logo: c[2], epg: c[3] }; });
+
+  function streamUrl(it) {
+    var order = [['url_video_hd', 'url_video', 'url_video_low'],
+                 ['url_video', 'url_video_hd', 'url_video_low'],
+                 ['url_video_low', 'url_video', 'url_video_hd']][quality];
+    for (var i = 0; i < order.length; i++) if (it[order[i]]) return it[order[i]];
+    return null;
+  }
+  function playItems(items, start) {
+    var st = timerStatus();
+    if (st.locked) { checkLock(); return; }
+    if (tprefs.on && !st.active) {   // "mit Timer": the timer starts together with playback
+      if (!st.pinSet) { newPinFlow(function () { playItems(items, start); }); return; }
+      if (!Android.timerStart(tprefs.min, tprefs.finish)) {
+        statusEl.textContent = 'Der Timer konnte nicht gestartet werden.';
+        return;
+      }
+      tprefs.on = false; save('tprefs', tprefs);   // the switch applies to one start only
+    }
+    var out = [], startOut = 0;
+    items.forEach(function (it, i) {
+      var u = streamUrl(it);
+      if (!u) return;
+      if (i === start) startOut = out.length;
+      out.push({ url: u, title: it.title, id: it.live ? '' : it.id, item: it.live ? null : it,
+                progs: it.live ? liveProgs(it) : null });  // live: no progress, no favorite
+    });
+    if (!out.length) { statusEl.textContent = 'Nichts zum Abspielen.'; return; }
+    if (!Android.playList(JSON.stringify(out), startOut)) checkLock();   // refused: kids timer lock
+  }
+  function filterName(f) {
+    var parts = [];
+    if (f.query) parts.push('„' + f.query + '“');
+    if (f.channels.length) parts.push(f.channels.join(', '));
+    if (f.len) parts.push(LENGTHS[f.len].label);
+    if (f.sort === 'asc') parts.push('älteste zuerst');
+    return parts.length ? parts.join(' · ') : 'Alle Sendungen';
+  }
+  function focusIndex() {
+    var els = Array.prototype.slice.call(listEl.children);
+    return els.indexOf(document.activeElement);
+  }
+
+  // ---- overlay menus ----
+  var menuState = null, opener = null;
+  function openMenu(title, buttons, opts) {
+    opts = opts || {};
+    if (overlayEl.classList.contains('hidden')) {
+      opener = { idx: focusIndex(), el: document.activeElement };
+    }
+    menuState = { title: title, buttons: buttons, opts: opts };
+    var firstOpen = !overlayEl.contains(document.activeElement);
+    var keep = firstOpen ? 0 :
+      Array.prototype.indexOf.call(overlayEl.querySelectorAll('button'), document.activeElement);
+    overlayEl.dataset.pad = '';   // a number pad may have been shown here before
+    overlayEl.innerHTML = '';
+    var h = document.createElement('h2'); h.textContent = title; overlayEl.appendChild(h);
+    var box = overlayEl;
+    if (opts.grid) { box = document.createElement('div'); box.className = 'grid'; }
+    var mains = [];
+    buttons.forEach(function (b) {
+      var el = document.createElement('button');
+      el.textContent = b.label;
+      el.onclick = function () {
+        b.fn();
+        if (!b.keepOpen) closeMenu();
+        else openMenu(title, typeof opts.rebuild === 'function' ? opts.rebuild() : buttons, opts);
+      };
+      mains.push(el);
+      if (b.side) {   // second button to the right in the same row
+        var row = document.createElement('div'); row.className = 'row2';
+        var sd = document.createElement('button');
+        sd.textContent = b.side.label; sd.className = 'sidebtn';
+        sd.onclick = b.side.fn;
+        row.appendChild(el); row.appendChild(sd); box.appendChild(row);
+      } else box.appendChild(el);
+    });
+    if (opts.grid) overlayEl.appendChild(box);
+    overlayEl.classList.remove('hidden');
+    var all = overlayEl.querySelectorAll('button');
+    var target = firstOpen && opts.initialFocus != null ? mains[opts.initialFocus] :
+      all[Math.max(0, Math.min(keep, all.length - 1))];
+    (target || all[0]).focus();
+  }
+  function closeMenu() {
+    if (overlayEl.classList.contains('hidden')) return false;
+    overlayEl.classList.add('hidden');
+    overlayEl.dataset.pad = '';
+    menuState = null;
+    render(false);
+    var kids = listEl.children;
+    if (opener && opener.idx >= 0 && kids.length) kids[Math.min(opener.idx, kids.length - 1)].focus();
+    else if (opener && document.body.contains(opener.el)) opener.el.focus();
+    else if (kids.length) kids[0].focus();
+    return true;
+  }
+
+  function itemMenu(it, ctx) {
+    function build() {
+      var st = timerStatus();
+      var btns = [];
+      if (tprefs.show) btns.push(timerRow(st));
+      btns.push({ label: '▶ Abspielen', fn: function () { playItems([it], 0); } });
+      if (ctx.list) {
+        btns.push({ label: '▶ Ab hier alle abspielen', fn: function () { playItems(ctx.list, ctx.index); } });
+      }
+      btns.push({ label: isFav(it) ? '★ Aus Favoriten entfernen' : '☆ Zu Favoriten', fn: function () {
+        if (isFav(it)) favs = favs.filter(function (f) { return f.id !== it.id; });
+        else favs.unshift(it);
+        save('favs', favs);
+      } });
+      if (tab === 'playlist') {
+        if (ctx.index > 0) btns.push({ label: '↑ Nach oben', fn: function () { swap(ctx.index, ctx.index - 1); } });
+        if (ctx.index < playlist.length - 1) btns.push({ label: '↓ Nach unten', fn: function () { swap(ctx.index, ctx.index + 1); } });
+        btns.push({ label: '✕ Aus Playlist entfernen', fn: function () {
+          playlist.splice(ctx.index, 1); save('playlist', playlist);
+        } });
+      } else {
+        btns.push({ label: '+ Zur Playlist', fn: function () { playlist.push(it); save('playlist', playlist); } });
+      }
+      btns.push({ label: 'Abbrechen', fn: function () {} });
+      return btns;
+    }
+    // focus starts on "Abspielen", the timer row sits above it
+    openMenu(it.title, build(), { rebuild: build, initialFocus: tprefs.show ? 1 : 0 });
+  }
+  function swap(a, b) {
+    var t = playlist[a]; playlist[a] = playlist[b]; playlist[b] = t; save('playlist', playlist);
+  }
+
+  // ---- rendering ----
+  // ---- preview images (tile view): the app finds them on the broadcaster pages ----
+  var thumbMem = {};         // id -> url ('' = none found this session)
+  var thumbQueue = [], thumbBusy = 0;
+  function showThumb(tile, img, url) {
+    if (!url) { tile.classList.add('noimg'); return; }
+    img.onload = function () { tile.classList.add('hasimg'); };
+    img.onerror = function () { tile.classList.add('noimg'); };
+    img.src = url;
+  }
+  function loadThumb(it, tile, img) {
+    var u = thumbMem[it.id];
+    if (u === undefined) {
+      var cached = Android.thumbCached(it.id);
+      if (cached) { u = cached; thumbMem[it.id] = cached; }
+    }
+    if (!it.url_website) { showThumb(tile, img, ''); return; }
+    if (u !== undefined) { showThumb(tile, img, u); return; }   // '' = looked up, nothing found
+    thumbQueue.push({ it: it, tile: tile, img: img });
+    pumpThumbs();
+  }
+  function pumpThumbs() {
+    while (thumbBusy < 3 && thumbQueue.length) {
+      (function (job) {
+        thumbBusy++;
+        if (!document.body.contains(job.tile)) { thumbBusy--; return; }   // list was re-rendered meanwhile
+        var id = 't' + (++seq);
+        cbs[id] = function (res) {
+          thumbBusy--;
+          thumbMem[job.it.id] = res.u || '';
+          showThumb(job.tile, job.img, res.u || '');
+          pumpThumbs();
+        };
+        Android.thumb(job.it.id, job.it.url_website, id);
+      })(thumbQueue.shift());
+    }
+  }
+
+  function addTile(it, i, list) {
+    var b = document.createElement('button');
+    b.className = 'tile';
+    var img = document.createElement('img'); img.alt = ''; b.appendChild(img);
+    function badge(cls, text) { var s2 = document.createElement('span'); s2.className = 'bd ' + cls; s2.textContent = text; b.appendChild(s2); }
+    badge('tl', (isFav(it) ? '★ ' : '') + it.channel);
+    if (it.duration) badge('tr', fmtDur(it.duration));
+    var cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = it.title; b.appendChild(cap);
+    var pr = progress[it.id];
+    if (pr && pr[1] > 0) {
+      var frac = Math.min(1, pr[0] / pr[1]);
+      var pb = document.createElement('div'); pb.className = 'pbar' + (frac >= 0.95 ? ' done' : '');
+      var fill = document.createElement('i'); fill.style.width = Math.round(frac * 100) + '%';
+      pb.appendChild(fill); b.appendChild(pb);
+    }
+    b.itemData = it;
+    b.onclick = function () { defaultAction(it, i, list); };
+    b.onLongPress = function () { itemMenu(it, { list: list, index: i }); };
+    listEl.appendChild(b);
+    loadThumb(it, b, img);
+  }
+
+  function addRow(it, i, list) {
+    var b = document.createElement('button');
+    b.className = 'irow';
+    var pic = document.createElement('div'); pic.className = 'pic';
+    var img = document.createElement('img'); img.alt = ''; pic.appendChild(img);
+    if (it.duration) { var bd = document.createElement('span'); bd.className = 'bd'; bd.textContent = fmtDur(it.duration); pic.appendChild(bd); }
+    var pr = progress[it.id];
+    if (pr && pr[1] > 0) {
+      var frac = Math.min(1, pr[0] / pr[1]);
+      var pb = document.createElement('div'); pb.className = 'pbar' + (frac >= 0.95 ? ' done' : '');
+      var fill = document.createElement('i'); fill.style.width = Math.round(frac * 100) + '%';
+      pb.appendChild(fill); pic.appendChild(pb);
+    }
+    var info = document.createElement('div'); info.className = 'info';
+    var t = document.createElement('div'); t.className = 'title'; t.textContent = (isFav(it) ? '★ ' : '') + it.title;
+    var m = document.createElement('div'); m.className = 'meta';
+    m.textContent = it.channel + ' · ' + it.topic + ' · ' + fmtDate(it.timestamp);
+    var dsc = document.createElement('div'); dsc.className = 'desc'; dsc.textContent = it.description || '';
+    info.appendChild(t); info.appendChild(m); info.appendChild(dsc);
+    b.appendChild(pic); b.appendChild(info);
+    b.itemData = it;
+    b.onclick = function () { defaultAction(it, i, list); };
+    b.onLongPress = function () { itemMenu(it, { list: list, index: i }); };
+    listEl.appendChild(b);
+    loadThumb(it, pic, img);
+  }
+
+  // ---- live TV: logos, what is on now (ARD program API), favorites on top ----
+  var liveFavs = load('livefavs', []);   // channel names
+  var liveEpg = load('epgcache', {});   // last known program: shown at once, replaced when the new one arrives
+  function sortedLive() {
+    var fav = [], rest = [];
+    LIVE.forEach(function (c) { (liveFavs.indexOf(c.channel) >= 0 ? fav : rest).push(c); });
+    return fav.concat(rest);
+  }
+  function toggleLiveFav(ch) {
+    var i = liveFavs.indexOf(ch.channel);
+    if (i >= 0) liveFavs.splice(i, 1); else liveFavs.push(ch.channel);
+    save('livefavs', liveFavs);
+  }
+  var epgAt = { ard: 0, xmltv: 0 };
+  function loadEpg() {
+    ['ard', 'xmltv'].forEach(function (src) {
+      if (Date.now() - epgAt[src] < 5 * 60000) return;
+      epgAt[src] = Date.now();
+      var id = 'e' + (++seq);
+      cbs[id] = function (res) {
+        if (res.err || !res.ch) { epgAt[src] = Date.now() - 4 * 60000; return; }   // failed: try again in a minute
+        Object.keys(res.ch).forEach(function (k) { liveEpg[k] = res.ch[k]; });
+        save('epgcache', liveEpg);
+        if (tab === 'live') render(true);
+      };
+      Android.epg(id, src);
+    });
+  }
+  function nowOf(ch) {
+    var e = ch.epg && liveEpg[ch.epg];
+    if (!(e && e.e > Date.now())) e = ch.epg && liveEpg[ch.epg + '2'];   // second source (KiKA)
+    return e && e.e > Date.now() ? e : null;
+  }
+  function soon(e) { return e.b > Date.now() ? 'Gleich: ' : ''; }
+  function liveProgs(ch) { var e = nowOf(ch); return e && e.l && e.b <= Date.now() ? e.l : null; }   // the shows around now
+  function hhmm(ms) { return new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
+  function logoPlate(ch, cls) {
+    var d = document.createElement('span'); d.className = 'lg ' + cls;
+    var im = document.createElement('img'); im.alt = ch.channel; im.src = 'logos/' + ch.logo + '.png';
+    im.onerror = function () { im.remove(); d.textContent = ch.channel; d.style.color = '#222'; d.style.fontSize = '11px'; };
+    d.appendChild(im); return d;
+  }
+  function liveProgress(parent, e, cls) {
+    if (e.b > Date.now()) return;
+    var frac = Math.max(0, Math.min(1, (Date.now() - e.b) / (e.e - e.b)));
+    var pb = document.createElement('div'); pb.className = cls;
+    var fill = document.createElement('i'); fill.style.width = Math.round(frac * 100) + '%';
+    pb.appendChild(fill); parent.appendChild(pb);
+  }
+  function addLive(ch, i) {
+    var e = nowOf(ch), star = liveFavs.indexOf(ch.channel) >= 0 ? '★ ' : '';
+    var b = document.createElement('button');
+    if (viewMode === 'tiles') {
+      b.className = 'tile live';
+      var img = document.createElement('img'); img.alt = ''; b.appendChild(img);
+      b.appendChild(logoPlate(ch, 'big'));
+      b.appendChild(logoPlate(ch, 'sm'));
+      var cap = document.createElement('div'); cap.className = 'cap';
+      cap.textContent = star + ch.channel + (e ? ' · ' + soon(e) + e.t : ''); b.appendChild(cap);
+      if (e) liveProgress(b, e, 'pbar');
+      if (e && e.i) showThumb(b, img, e.i);
+    } else if (viewMode === 'rows') {
+      b.className = 'irow';
+      var pic = document.createElement('div'); pic.className = 'pic';
+      var im2 = document.createElement('img'); im2.alt = ''; pic.appendChild(im2);
+      pic.appendChild(logoPlate(ch, 'big'));
+      pic.appendChild(logoPlate(ch, 'sm'));
+      if (e) liveProgress(pic, e, 'pbar');
+      if (e && e.i) showThumb(pic, im2, e.i);
+      var info = document.createElement('div'); info.className = 'info';
+      var t = document.createElement('div'); t.className = 'title'; t.textContent = star + ch.channel;
+      var m = document.createElement('div'); m.className = 'meta';
+      m.textContent = e ? hhmm(e.b) + '–' + hhmm(e.e) + ' · ' + soon(e) + e.t + (e.s && e.s !== e.t ? ' – ' + e.s : '') : '';
+      var dsc = document.createElement('div'); dsc.className = 'desc'; dsc.textContent = e ? e.d : '';
+      info.appendChild(t); info.appendChild(m); info.appendChild(dsc);
+      if (e && e.nt) { var nx = document.createElement('div'); nx.className = 'meta'; nx.textContent = 'Danach: ' + hhmm(e.nb) + ' ' + e.nt; info.appendChild(nx); }
+      b.appendChild(pic); b.appendChild(info);
+    } else {
+      b.className = 'item';
+      var row = document.createElement('div'); row.className = 'lrow';
+      row.appendChild(logoPlate(ch, ''));
+      var nm = document.createElement('div'); nm.className = 'nm';
+      var bn = document.createElement('b'); bn.textContent = star + ch.channel; nm.appendChild(bn);
+      if (e) { var sp = document.createElement('span'); sp.textContent = soon(e) + e.t; nm.appendChild(sp); }
+      row.appendChild(nm); b.appendChild(row);
+    }
+    b.itemData = ch;
+    b.onclick = function () { playItems([ch], 0); };
+    b.onLongPress = function () {
+      openMenu(ch.channel, [
+        { label: '▶ Einschalten', fn: function () { playItems([ch], 0); } },
+        { label: liveFavs.indexOf(ch.channel) >= 0 ? '★ Aus Favoriten entfernen' : '☆ Als Favorit nach oben', fn: function () { toggleLiveFav(ch); } },
+        { label: 'Abbrechen', fn: function () {} }
+      ]);
+    };
+    listEl.appendChild(b);
+  }
+
+  function addItem(it, i, list) {
+    if (viewMode === 'tiles') { addTile(it, i, list); return; }
+    if (viewMode === 'rows') { addRow(it, i, list); return; }
+    var b = document.createElement('button');
+    b.className = 'item';
+    var t = document.createElement('div'); t.className = 'title';
+    t.textContent = (isFav(it) ? '★ ' : '') + it.title;
+    var m = document.createElement('div'); m.className = 'meta';
+    m.textContent = it.channel + ' · ' + it.topic + ' · ' + fmtDate(it.timestamp) +
+                    (it.duration ? ' · ' + fmtDur(it.duration) : '');
+    var pr = progress[it.id];
+    if (pr && pr[1] > 0) {
+      var frac = Math.min(1, pr[0] / pr[1]);
+      var bar = document.createElement('span'); bar.className = 'bar' + (frac >= 0.95 ? ' done' : '');
+      var fill = document.createElement('i'); fill.style.width = Math.round(frac * 100) + '%';
+      bar.appendChild(fill); m.appendChild(bar);
+    }
+    b.appendChild(t); b.appendChild(m);
+    // OK plays (playlist: from here on); holding OK opens the menu (see key handling below).
+    b.itemData = it;
+    b.onclick = function () { defaultAction(it, i, list); };
+    b.onLongPress = function () { itemMenu(it, { list: list, index: i }); };
+    listEl.appendChild(b);
+  }
+  function defaultAction(it, i, list) {
+    if (tab === 'playlist') playItems(list, i); else playItems([it], 0);
+  }
+  function addSaved(s, i) {
+    var b = document.createElement('button');
+    b.className = 'item';
+    b.textContent = filterName(s);
+    function run() {
+      filter = { query: s.query, channels: s.channels.slice(), len: s.len, sort: s.sort };
+      qEl.value = s.query; setTab('search'); startSearch();
+    }
+    b.onclick = run;
+    b.onLongPress = function () {
+      openMenu(filterName(s), [
+        { label: '🔍 Suche ausführen', fn: run },
+        { label: '✕ Löschen', fn: function () { saved.splice(i, 1); save('saved', saved); } },
+        { label: 'Abbrechen', fn: function () {} }
+      ]);
+    };
+    listEl.appendChild(b);
+  }
+  function toolbarButton(label, fn) {
+    var b = document.createElement('button'); b.textContent = label; b.onclick = fn;
+    toolbarEl.appendChild(b);
+  }
+
+  function render(keepFocus) {
+    var idx = keepFocus ? focusIndex() : -1;
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs [data-tab]'), function (b) {
+      b.className = b.getAttribute('data-tab') === tab ? 'on' : '';
+    });
+    $('qual').textContent = 'Qualität: ' + QUALITIES[quality];
+    var navOn = document.querySelector('#nav .on');   // keep the active tab in view in the scrolling menu row
+    if (navOn) $('nav').scrollLeft = navOn.offsetLeft - ($('nav').clientWidth - navOn.offsetWidth) / 2;
+    $('searchbar').classList.toggle('hidden', tab !== 'search');
+    toolbarEl.classList.toggle('hidden', tab === 'search' || tab === 'saved' || tab === 'timer' || tab === 'live');
+    toolbarEl.innerHTML = '';
+    listEl.innerHTML = '';
+    listEl.className = viewMode === 'tiles' && (tab === 'search' || tab === 'favs' || tab === 'playlist') ? 'tiles' : tab === 'live' ? (viewMode === 'tiles' ? 'tiles' : viewMode === 'list' ? 'live' : '') : '';
+    $('bView').textContent = viewMode === 'list' ? '▦' : viewMode === 'tiles' ? '▤' : '☰';
+    thumbQueue = [];
+    moreEl.classList.add('hidden');
+
+    if (tab === 'search') {
+      $('bChan').textContent = 'Sender: ' + (filter.channels.length || 'Alle');
+      $('bLen').textContent = 'Länge: ' + LENGTHS[filter.len].label;
+      $('bSort').textContent = filter.sort === 'desc' ? 'Neueste zuerst' : 'Älteste zuerst';
+      $('bReset').classList.toggle('hidden', isDefaultFilter());
+      Array.prototype.forEach.call($('frow').querySelectorAll('.tgl'), function (n) { n.remove(); });
+      timerControl($('frow'));
+      search.results.forEach(function (it, i) { addItem(it, i, search.results); });
+      moreEl.classList.toggle('hidden', !search.more);
+      if (!search.loading) {
+        statusEl.textContent = search.total ? (search.total >= 10000 ? 'über 10.000' : search.total) +
+          ' Treffer · Tippen = abspielen, halten = Menü' : (search.started ? 'Keine Treffer' : '');
+      }
+    } else if (tab === 'favs') {
+      statusEl.textContent = favs.length + ' Favoriten · Tippen = abspielen, halten = Menü';
+      if (favs.length) { toolbarButton('▶ Alle abspielen', function () { playItems(favs, 0); }); timerControl(toolbarEl); }
+      favs.forEach(function (it, i) { addItem(it, i, favs); });
+    } else if (tab === 'playlist') {
+      statusEl.textContent = playlist.length + ' in der Playlist · Tippen = ab hier abspielen, halten = Menü';
+      if (playlist.length) {
+        toolbarButton('▶ Playlist abspielen', function () { playItems(playlist, 0); });
+        timerControl(toolbarEl);
+        toolbarButton('Leeren', function () {
+          openMenu('Playlist wirklich leeren?', [
+            { label: 'Ja, leeren', fn: function () { playlist = []; save('playlist', playlist); } },
+            { label: 'Abbrechen', fn: function () {} }
+          ]);
+        });
+      }
+      playlist.forEach(function (it, i) { addItem(it, i, playlist); });
+    } else if (tab === 'live') {
+      statusEl.textContent = '';
+      sortedLive().forEach(addLive);
+      loadEpg();
+    } else if (tab === 'saved') {
+      statusEl.textContent = saved.length + ' gespeicherte Suchen · Tippen = ausführen, halten = Menü';
+      saved.forEach(addSaved);
+    } else {
+      renderTimer();
+    }
+    if (idx >= 0 && listEl.children.length) {
+      listEl.children[Math.min(idx, listEl.children.length - 1)].focus();
+    }
+  }
+
+  function setTab(t) {
+    tab = t;
+    render(false);
+    var first = listEl.firstChild || document.querySelector('#tabs [data-tab="' + t + '"]');
+    if (t !== 'search' && first) first.focus();
+  }
+
+  // ---- search flow ----
+  function startSearch() {
+    save('filter', filter);
+    search = { offsets: {}, results: [], total: 0, more: false, loading: true, token: search.token + 1, started: true };
+    statusEl.textContent = 'Lade …';
+    render(false);
+    fetchMore(true);
+  }
+  function fetchMore(first) {
+    var token = search.token;
+    search.loading = true;
+    statusEl.textContent = 'Lade …';
+    moreEl.classList.add('hidden');
+    runSearch(filter, search.offsets, PAGE, function (r) {
+      if (token !== search.token) return;
+      search.loading = false;
+      if (r.err) { statusEl.textContent = 'Fehler: ' + r.err; return; }
+      var startLen = search.results.length;
+      search.results = search.results.concat(r.items);
+      search.offsets = r.offsets; search.total = r.total; search.more = r.more;
+      render(false);
+      var target = listEl.children[first ? 0 : startLen];
+      if (target && tab === 'search') target.focus();
+    });
+  }
+  function playAll() {
+    statusEl.textContent = 'Lade bis zu ' + PLAY_ALL_MAX + ' Sendungen …';
+    runSearch(filter, {}, PLAY_ALL_MAX, function (r) {
+      if (r.err) { statusEl.textContent = 'Fehler: ' + r.err; return; }
+      statusEl.textContent = '';
+      playItems(r.items, 0);
+    });
+  }
+
+  // ---- wiring ----
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs [data-tab]'), function (b) {
+    b.onclick = function () { setTab(b.getAttribute('data-tab')); };
+  });
+  $('qual').onclick = function () { quality = (quality + 1) % QUALITIES.length; save('quality', quality); render(true); };
+  // Read-only until OK is pressed, so D-pad navigation does not pop up the on-screen keyboard.
+  function editSearch() {
+    qEl.removeAttribute('readonly'); qEl.focus(); Android.showKeyboard();
+    qEl.setSelectionRange(qEl.value.length, qEl.value.length);
+  }
+  $('f').onsubmit = function (e) {
+    e.preventDefault();
+    qEl.blur();   // hides the keyboard
+    filter.query = qEl.value.trim();
+    qEl.blur();
+    startSearch();
+  };
+  $('bLen').onclick = function () { filter.len = (filter.len + 1) % LENGTHS.length; startSearch(); $('bLen').focus(); };
+  $('bSort').onclick = function () { filter.sort = filter.sort === 'desc' ? 'asc' : 'desc'; startSearch(); $('bSort').focus(); };
+  $('bChan').onclick = function () {
+    function build() {
+      var b = CHANNELS.map(function (c) {
+        var on = filter.channels.indexOf(c) >= 0;
+        return { label: (on ? '✓ ' : '') + c, keepOpen: true, fn: function () {
+          if (on) filter.channels = filter.channels.filter(function (x) { return x !== c; });
+          else filter.channels.push(c);
+        } };
+      });
+      b.push({ label: 'Fertig', fn: function () { overlayEl.onClose = null; startSearch(); } });
+      return b;
+    }
+    var all = build();
+    var opts = { grid: true, rebuild: function () { return build(); } };
+    openMenu('Sender wählen', all, opts);
+    overlayEl.onClose = function () { startSearch(); };
+  };
+  $('bSave').onclick = function () {
+    filter.query = qEl.value.trim();
+    if (!filter.query && !filter.channels.length && !filter.len && filter.sort === 'desc') {
+      statusEl.textContent = 'Nichts zu speichern: erst Suchbegriff oder Filter wählen.';
+      return;
+    }
+    var entry = { query: filter.query, channels: filter.channels.slice(), len: filter.len, sort: filter.sort };
+    var key = JSON.stringify([entry.query, entry.channels, entry.len, entry.sort]);
+    var dup = saved.some(function (s) { return JSON.stringify([s.query, s.channels, s.len, s.sort]) === key; });
+    if (!dup) { saved.unshift(entry); save('saved', saved); }
+    statusEl.textContent = dup ? 'Suche war schon gespeichert.' : 'Suche gespeichert.';
+  };
+  $('bAll').onclick = playAll;
+  $('bView').onclick = function () {
+    viewMode = viewMode === 'list' ? 'tiles' : viewMode === 'tiles' ? 'rows' : 'list'; save('view', viewMode); render(false);
+    $('bView').focus();
+  };
+  $('bReset').onclick = function () {
+    filter = { query: DEFAULT_FILTER.query, channels: [], len: 0, sort: 'desc' };
+    qEl.value = ''; startSearch();
+  };
+  moreEl.onclick = function () { fetchMore(false); };
+
+  // Called by the app when it returns from the player: pick up new watch progress.
+  // ---- kids timer ----
+  // Rules and state live in the app (TimerStore); this is only the UI.
+  var DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120];
+  var tprefs = Object.assign({ min: 30, finish: true, on: false, show: true }, load('tprefs', {}));   // on = start the timer when playing
+  tprefs.on = false;   // the switch is never on after an app start: minutes and options are remembered, the start is manual
+  var lockEl = $('lock');
+
+  function timerStatus() {
+    try { return JSON.parse(Android.timerStatus()); } catch (e) { return { locked: false, active: false, pinSet: false }; }
+  }
+  function fmtMs(ms) {
+    var m = Math.ceil(ms / 60000), h = Math.floor(m / 60);
+    return h ? h + ' h ' + (m % 60) + ' min' : m + ' min';
+  }
+
+  // Number pad driven by the D-pad; fires onPin after 4 digits.
+  function buildPad(container, title, msg, onPin, onCancel) {
+    container.innerHTML = '';
+    var h = document.createElement('h2'); h.textContent = title; container.appendChild(h);
+    var m = document.createElement('div'); m.className = 'meta'; m.textContent = msg || ''; container.appendChild(m);
+    var dots = document.createElement('div'); dots.className = 'dots'; container.appendChild(dots);
+    var grid = document.createElement('div'); grid.className = 'pad'; container.appendChild(grid);
+    var pin = '';
+    function upd() { dots.textContent = '●'.repeat(pin.length) + '○'.repeat(4 - pin.length); }
+    function key(label, fn) {
+      var b = document.createElement('button'); b.textContent = label; b.onclick = fn; grid.appendChild(b); return b;
+    }
+    var first = null;
+    '123456789'.split('').forEach(function (d) {
+      var b = key(d, function () { add(d); }); if (!first) first = b;
+    });
+    key('⌫', function () { pin = pin.slice(0, -1); upd(); });
+    key('0', function () { add('0'); });
+    if (onCancel) key('✕', onCancel); else key('', function () {});
+    function add(d) {
+      pin += d; upd();
+      if (pin.length === 4) { var p = pin; pin = ''; upd(); onPin(p); }
+    }
+    upd();
+    var hint = document.createElement('div'); hint.className = 'meta';
+    hint.textContent = 'Die Zifferntasten der Fernbedienung funktionieren auch (Löschen = eine Ziffer zurück).';
+    container.appendChild(hint);
+    container.dataset.pad = '1';
+    activePad = { container: container, add: add, back: function () { pin = pin.slice(0, -1); upd(); } };
+    first.focus();
+  }
+  var activePad = null;
+  document.addEventListener('keydown', function (e) {
+    var c = activePad && activePad.container;
+    if (!c || c.dataset.pad !== '1' || c.classList.contains('hidden') || !c.firstChild) return;
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) activePad.add(e.key); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) activePad.back(); }
+  }, true);
+
+  function askPin(title, msg, onPin) {
+    if (overlayEl.classList.contains('hidden')) opener = { idx: focusIndex(), el: document.activeElement };
+    overlayEl.classList.remove('hidden');
+    buildPad(overlayEl, title, msg, function (pin) { closeMenu(); onPin(pin); }, function () { closeMenu(); });
+  }
+
+  // Asks for the PIN, shows "wrong"/"wait" messages and asks again until it is right or cancelled.
+  function askPinChecked(title, call, done) {
+    function ask(msg) {
+      askPin(title, msg, function (pin) {
+        var r = JSON.parse(call(pin));
+        if (r.ok) { done(); return; }
+        ask(r.waitSec > 0 ? 'Zu viele Versuche. Bitte ' + r.waitSec + ' s warten.' : 'Falsche PIN.');
+      });
+    }
+    ask('');
+  }
+
+  function newPinFlow(done) {
+    askPin('Neue PIN festlegen', '4 Ziffern. Mit dieser PIN wird der Timer später beendet oder entsperrt.', function (p1) {
+      askPin('PIN wiederholen', '', function (p2) {
+        if (p1 === p2 && Android.timerSetPin(p1)) { done(); return; }
+        statusEl.textContent = 'Die PINs stimmten nicht überein. Nichts wurde geändert.';
+      });
+    });
+  }
+
+  function doStart() {
+    if (Android.timerStart(tprefs.min, tprefs.finish)) setTab('timer');
+    else statusEl.textContent = 'Der Timer konnte nicht gestartet werden.';
+  }
+
+  // Toggle field + "Ändern" button: shown next to the play buttons and in the item menu.
+  // Short form for the crowded button row, long form (with the finish setting) for menus.
+  function timerLabel(st, long) {
+    if (st.active) return long ? '⏱ Timer läuft: noch ' + fmtMs(st.remainingMs) : '⏱ ' + Math.ceil(st.remainingMs / 60000) + ' min';
+    if (tprefs.on) return '⏱ ' + tprefs.min + ' min' + (long ? ' · ' + (tprefs.finish ? 'Folge zu Ende' : 'sofort stoppen') : '');
+    return long ? '⏱ Ohne Timer' : '⏱ Aus';
+  }
+  function toggleTimer() {
+    tprefs.on = !tprefs.on; save('tprefs', tprefs);
+  }
+  function timerRow(st) {
+    return {
+      label: timerLabel(st, true), keepOpen: true,
+      fn: function () { if (!st.active) toggleTimer(); },
+      side: st.active ? null : { label: 'Ändern', fn: timerSettingsMenu }
+    };
+  }
+  // The switch in the button rows: OK toggles, holding OK opens the settings.
+  function timerControl(container, before) {
+    if (!tprefs.show) return;
+    var st = timerStatus();
+    var tgl = document.createElement('button');
+    tgl.className = 'tgl' + (st.active ? ' run' : tprefs.on ? ' on' : '');
+    tgl.textContent = timerLabel(st);
+    tgl.onclick = function () {
+      if (st.active) { statusEl.textContent = 'Der Timer läuft bereits. Beenden unter „Timer“ (PIN nötig).'; return; }
+      toggleTimer(); render(false);
+      var again = container.querySelector('.tgl'); if (again) again.focus();
+    };
+    tgl.onLongPress = function () { if (!st.active) timerSettingsMenu(); };
+    container.insertBefore(tgl, before || null);
+  }
+  function timerSettingsMenu() {
+    function build() {
+      return [
+        { label: 'Beim Abspielen Timer starten: ' + (tprefs.on ? 'Ja' : 'Nein'), keepOpen: true, fn: toggleTimer },
+        { label: 'Dauer: ' + tprefs.min + ' min  (Tippen = nächste Stufe)', keepOpen: true, fn: function () {
+          tprefs.min = DURATIONS[(DURATIONS.indexOf(tprefs.min) + 1) % DURATIONS.length]; save('tprefs', tprefs);
+        } },
+        { label: 'Laufende Folge zu Ende schauen: ' + (tprefs.finish ? 'Ja' : 'Nein'), keepOpen: true, fn: function () {
+          tprefs.finish = !tprefs.finish; save('tprefs', tprefs);
+        } },
+        { label: 'Timer-Schalter aus den Zeilen entfernen', fn: function () {
+          tprefs.show = false; tprefs.on = false; save('tprefs', tprefs);
+        } },
+        { label: 'Fertig', fn: function () {} }
+      ];
+    }
+    openMenu('Timer-Einstellungen', build(), { rebuild: build });
+  }
+
+  function renderTimer() {
+    var st = timerStatus();
+    function btn(label, fn) {
+      var b = document.createElement('button'); b.className = 'item'; b.textContent = label; b.onclick = fn;
+      listEl.appendChild(b);
+    }
+    if (st.active) {
+      statusEl.textContent = 'Kinder-Timer läuft: noch ' + fmtMs(st.remainingMs) + ' Wiedergabezeit · ' +
+        (st.finishEpisode ? 'die laufende Folge darf danach zu Ende geschaut werden' : 'danach stoppt die Wiedergabe sofort');
+      btn('■ Timer beenden (PIN nötig)', function () {
+        askPinChecked('PIN zum Beenden', function (pin) { return Android.timerUnlock(pin); }, function () { setTab('timer'); });
+      });
+    } else {
+      statusEl.textContent = 'Kinder-Timer: legt fest, wie lange geschaut werden darf. Danach ist die App bis zur PIN gesperrt (spätestens nach 12 h wieder frei). Im Video: gelbe Taste oder Knopf „Letzte Folge“ = nur noch diese Folge, danach gesperrt (mit oder ohne Timer).';
+      btn('Dauer: ' + tprefs.min + ' min', function () {
+        openMenu('Wie lange darf geschaut werden?', DURATIONS.map(function (m) {
+          return { label: m + ' min', fn: function () { tprefs.min = m; save('tprefs', tprefs); } };
+        }));
+      });
+      btn('Laufende Folge noch zu Ende schauen: ' + (tprefs.finish ? 'Ja' : 'Nein'), function () {
+        tprefs.finish = !tprefs.finish; save('tprefs', tprefs); render(true);
+      });
+      btn('▶ Timer starten', function () { if (st.pinSet) doStart(); else newPinFlow(doStart); });
+    }
+    if (!st.pinSet) {
+      btn('PIN festlegen (nötig für Timer und „Letzte Folge“)', function () { newPinFlow(function () { render(true); }); });
+    }
+    if (!tprefs.show) {
+      btn('⏱ Timer-Schalter in Suche, Favoriten und Playlist wieder anzeigen', function () {
+        tprefs.show = true; save('tprefs', tprefs); render(true);
+      });
+    }
+    if (st.pinSet) {
+      btn('PIN ändern', function () {
+        askPin('Aktuelle PIN', '', function (oldPin) {
+          askPin('Neue PIN', '', function (p1) {
+            var r = JSON.parse(Android.timerChangePin(oldPin, p1));
+            statusEl.textContent = r.ok ? 'PIN geändert.' : (r.waitSec > 0 ? 'Zu viele Versuche. Bitte ' + r.waitSec + ' s warten.' : 'Falsche PIN. Nichts wurde geändert.');
+          });
+        });
+      });
+    }
+  }
+
+  // Full-screen lock: shown whenever the timer has run out; only the PIN (or 12 h) releases it.
+  function checkLock() {
+    var st = timerStatus();
+    document.body.classList.toggle('locked', !!st.locked);
+    lockEl.classList.toggle('hidden', !st.locked);
+    if (!st.locked) { lockEl.innerHTML = ''; return; }
+    if (lockEl.children.length) return;   // pad already showing; do not reset typed digits
+    showLockPad('Automatisch wieder frei in ' + fmtMs(st.unlockInMs) + '.');
+  }
+  function showLockPad(msg) {
+    buildPad(lockEl, '🔒 Die Zeit ist um', 'PIN eingeben zum Entsperren. ' + msg, function (pin) {
+      var r = JSON.parse(Android.timerUnlock(pin));
+      if (r.ok) { lockEl.innerHTML = ''; checkLock(); render(false); return; }
+      showLockPad(r.waitSec > 0 ? 'Zu viele Versuche. Bitte ' + r.waitSec + ' s warten.' : 'Falsche PIN.');
+    }, null);
+  }
+  setInterval(checkLock, 30000);   // picks up the automatic release after 12 h
+
+  // Green remote key: favorite / unfavorite the focused entry (the app forwards the key).
+  window.onGreen = function () {
+    var el = document.activeElement;
+    var it = el && el.itemData;
+    if (!it) { statusEl.textContent = 'Grüne Taste: erst eine Sendung in der Liste auswählen.'; return; }
+    if (it.live) { toggleLiveFav(it); render(true); return; }
+    if (isFav(it)) favs = favs.filter(function (f) { return f.id !== it.id; });
+    else favs.unshift(it);
+    save('favs', favs);
+    render(true);
+    statusEl.textContent = (isFav(it) ? '★ Zu Favoriten hinzugefügt: ' : 'Aus Favoriten entfernt: ') + it.title;
+  };
+
+  // red remote key: open the live TV list from anywhere in the main menu
+  window.onRed = function () {
+    if (!lockEl.classList.contains('hidden')) return;
+    if (!overlayEl.classList.contains('hidden')) { overlayEl.onClose = null; closeMenu(); }
+    setTab('live');
+    window.scrollTo(0, 0);
+  };
+
+  window.onResume = function () { progress = load('progress', {}); favs = load('favs', []); checkLock(); render(true); };
+
+  window.onBack = function () {
+    if (!lockEl.classList.contains('hidden')) { Android.exit(); return; }
+    if (!overlayEl.classList.contains('hidden')) {
+      var wasChannels = overlayEl.onClose;
+      overlayEl.onClose = null;
+      closeMenu();
+      if (wasChannels) wasChannels();
+      return;
+    }
+    // deep in a list: Back jumps to the top (first entry, header and search field in reach)
+    var cur = document.activeElement;
+    if (cur && cur !== listEl.firstChild && listEl.contains(cur) && listEl.firstChild) {
+      listEl.firstChild.focus();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (tab !== 'search') { setTab('search'); return; }
+    Android.exit();
+  };
+
+  // ---- up/down in a one-column list: exactly one press per entry ----
+  // The browser first scrolls when the next big entry is only partly visible; that costs a second press.
+  document.addEventListener('keydown', function (e) {
+    var dir = e.keyCode === 40 ? 'nextElementSibling' : e.keyCode === 38 ? 'previousElementSibling' : null;
+    var el = document.activeElement;
+    if (!dir || !el || el.parentNode !== listEl || listEl.classList.contains('tiles') || listEl.classList.contains('live')) return;
+    var to = el[dir];
+    if (!to || !to.focus || to.classList.contains('hidden')) return;   // first/last entry: default behaviour
+    e.preventDefault(); e.stopPropagation();
+    to.focus({ preventScroll: true });
+    to.scrollIntoView({ block: 'nearest' });
+  }, true);
+
+  // ---- touch: holding an entry (500 ms) opens its menu, like holding OK on the TV ----
+  (function () {
+    var timer = null, fired = false, x0 = 0, y0 = 0;
+    document.addEventListener('touchstart', function (e) {
+      var b = e.target.closest && e.target.closest('button');
+      fired = false;
+      if (!b || !b.onLongPress || e.touches.length !== 1) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      timer = setTimeout(function () {
+        fired = true;
+        if (navigator.vibrate) navigator.vibrate(20);
+        b.onLongPress();
+      }, 500);
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (timer && (Math.abs(e.touches[0].clientX - x0) > 10 || Math.abs(e.touches[0].clientY - y0) > 10)) { clearTimeout(timer); timer = null; }
+    }, { passive: true });
+    function stop() { clearTimeout(timer); timer = null; }
+    document.addEventListener('touchend', stop, { passive: true });
+    document.addEventListener('touchcancel', stop, { passive: true });
+    document.addEventListener('click', function (e) {   // the tap that ends a long press must not also activate the entry
+      if (fired) { e.preventDefault(); e.stopPropagation(); fired = false; }
+    }, true);
+    document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('button')) e.preventDefault(); });
+  })();
+
+  // ---- long press on OK: DPAD_CENTER/Enter ----
+  // A plain press fires onclick on keyup; holding for 500 ms fires onLongPress instead.
+  // Browsers click on keydown for Enter, so item buttons get the keydown cancelled and handled here.
+  var LONG_MS = 500, pressTimer = null, pressEl = null, longFired = false, swallowUntilUp = false;
+  function isOk(e) { return e.key === 'Enter' || e.keyCode === 13 || e.keyCode === 23; }
+  document.addEventListener('keydown', function (e) {
+    if (!isOk(e)) return;
+    if (swallowUntilUp) { e.preventDefault(); e.stopPropagation(); return; }   // key still held after menu opened
+    // OK on the (read-only) search field would submit the form: open the keyboard instead.
+    if (document.activeElement === qEl && qEl.hasAttribute('readonly')) {
+      e.preventDefault(); e.stopPropagation();
+      if (!e.repeat) editSearch();
+      return;
+    }
+    var el = document.activeElement;
+    if (!el || !el.onLongPress || !(listEl.contains(el) || el.classList.contains('tgl'))) return;
+    e.preventDefault(); e.stopPropagation();
+    // Key auto-repeat (or a long-press flag) means the key is being held: fire right away.
+    if (e.repeat) { if (pressEl) fireLong(); return; }
+    if (pressEl) return;
+    pressEl = el; longFired = false;
+    pressTimer = setTimeout(fireLong, LONG_MS);
+  }, true);
+  function fireLong() {
+    clearTimeout(pressTimer);
+    if (!pressEl) return;
+    longFired = true; swallowUntilUp = true;
+    var target = pressEl; pressEl = null;
+    target.onLongPress();
+  }
+  document.addEventListener('keyup', function (e) {
+    if (!isOk(e)) return;
+    swallowUntilUp = false;
+    if (!pressEl) return;
+    clearTimeout(pressTimer);
+    var el = pressEl; pressEl = null;
+    if (!longFired) { e.preventDefault(); e.stopPropagation(); el.onclick(); }
+  }, true);
+
+  qEl.value = filter.query;
+  render(false);
+  startSearch();
+  checkLock();
+})();
+</script>
+</body>
+</html>
