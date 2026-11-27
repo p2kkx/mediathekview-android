@@ -284,11 +284,13 @@
     }
   }
 
+  // Some feeds contain a literal backslash-n instead of a line break.
+  function cleanDesc(s) { return String(s || '').replace(/\\r\\n|\\n|\\r/g, ' ').replace(/\s+/g, ' ').trim(); }
   function slim(it) {
     return { id: it.id, channel: it.channel, topic: it.topic, title: it.title,
              timestamp: it.timestamp, duration: it.duration, url_website: it.url_website,
              url_video: it.url_video, url_video_hd: it.url_video_hd, url_video_low: it.url_video_low,
-             description: (it.description || '').slice(0, 300) };
+             description: cleanDesc(it.description).slice(0, 300) };
   }
 
   // ---- helpers ----
@@ -548,7 +550,7 @@
     var t = document.createElement('div'); t.className = 'title'; t.textContent = (isFav(it) ? '★ ' : '') + it.title;
     var m = document.createElement('div'); m.className = 'meta';
     m.textContent = it.channel + ' · ' + it.topic + ' · ' + fmtDate(it.timestamp);
-    var dsc = document.createElement('div'); dsc.className = 'desc'; dsc.textContent = it.description || '';
+    var dsc = document.createElement('div'); dsc.className = 'desc'; dsc.textContent = cleanDesc(it.description);
     info.appendChild(t); info.appendChild(m); info.appendChild(dsc);
     b.appendChild(pic); b.appendChild(info);
     b.itemData = it;
@@ -631,7 +633,7 @@
       var t = document.createElement('div'); t.className = 'title'; t.textContent = star + ch.channel;
       var m = document.createElement('div'); m.className = 'meta';
       m.textContent = e ? hhmm(e.b) + '–' + hhmm(e.e) + ' · ' + soon(e) + e.t + (e.s && e.s !== e.t ? ' – ' + e.s : '') : '';
-      var dsc = document.createElement('div'); dsc.className = 'desc'; dsc.textContent = e ? e.d : '';
+      var dsc = document.createElement('div'); dsc.className = 'desc'; dsc.textContent = e ? cleanDesc(e.d) : '';
       info.appendChild(t); info.appendChild(m); info.appendChild(dsc);
       if (e && e.nt) { var nx = document.createElement('div'); nx.className = 'meta'; nx.textContent = 'Danach: ' + hhmm(e.nb) + ' ' + e.nt; info.appendChild(nx); }
       b.appendChild(pic); b.appendChild(info);

@@ -1,6 +1,7 @@
 package app.mediathek.phone;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
@@ -41,6 +42,7 @@ public class PlayerActivity extends Activity {
     private static final String NEED_PIN = "Bitte zuerst unter „Timer“ eine PIN festlegen.";
 
     private ExoPlayer player;
+    private Player forwarding;
     private PlayerView view;
     private String[] ids;
     private String[] items;   // full item JSON per entry, for adding favorites
@@ -396,6 +398,7 @@ public class PlayerActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);
         timer = TimerStore.of(this);
         view = new PlayerView(this);
         view.setControllerShowTimeoutMs(4000);
@@ -422,6 +425,11 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (player != null) {   // back from the background: playback never stopped, just show the video again
+            view.setPlayer(forwarding);
+            setVideoEnabled(true);
+            return;
+        }
         TimerStore.Status st = timer.status();
         if (st.locked) {   // belt and braces: the page already refuses to start playback
             finish();
@@ -469,6 +477,7 @@ public class PlayerActivity extends Activity {
                     .build());
         }
         player = new ExoPlayer.Builder(this).build();
+        player.setWakeMode(C.WAKE_MODE_NETWORK);   // keep CPU and wifi on while the screen is off
         subsOff = getSharedPreferences("player", MODE_PRIVATE).getBoolean("subsOff", true);   // off by default
         applySubtitles();
         updateSubsButton();
@@ -517,7 +526,7 @@ public class PlayerActivity extends Activity {
                 }
             }
         });
-        view.setPlayer(new ForwardingPlayer(player) {
+        forwarding = new ForwardingPlayer(player) {
             private List<Show> shows() {
                 int i = getCurrentMediaItemIndex();
                 return progs != null && i >= 0 && i < progs.length ? progs[i] : null;
@@ -562,22 +571,42 @@ public class PlayerActivity extends Activity {
                 else seekToDefaultPosition();
                 updateInfo();
             }
-        });
+        };
+        view.setPlayer(forwarding);
         player.setMediaItems(items, getIntent().getIntExtra("start", 0), 0);
         player.prepare();
         player.play();
         handler.postDelayed(saver, SAVE_INTERVAL_MS);
         handler.postDelayed(ticker, 1000);
+        startService(new Intent(this, PlaybackService.class));
+    }
+
+    /** In the background only the sound is needed: no video decoding while the surface is gone. */
+    private void setVideoEnabled(boolean on) {
+        if (player == null) return;
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !on).build());
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         if (player == null) return;   // onStart bailed out (locked)
+        saveProgress(player.getCurrentMediaItemIndex(), player.getCurrentPosition());
+        if (isFinishing()) return;    // onDestroy releases
+        // Minimized or screen off: keep playing (saver and ticker keep running too, the kids timer must count on).
+        view.setPlayer(null);
+        setVideoEnabled(false);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
         handler.removeCallbacks(saver);
         handler.removeCallbacks(ticker);
         handler.removeCallbacks(idleHide);
-        saveProgress(player.getCurrentMediaItemIndex(), player.getCurrentPosition());
+        stopService(new Intent(this, PlaybackService.class));
+        if (player == null) return;
         view.setPlayer(null);
         player.release();
         player = null;

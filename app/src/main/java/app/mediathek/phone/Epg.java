@@ -91,7 +91,7 @@ final class Epg {
                     if (e.b < 0 || e.e < 0) continue;
                     e.title = j.optString("title");
                     e.sub = j.optString("subline");
-                    e.desc = j.optString("synopsis");
+                    e.desc = cleanDesc(j.optString("synopsis"));
                     JSONObject img = j.optJSONObject("images");
                     JSONObject a = img == null ? null : img.optJSONObject("aspect16x9");
                     e.img = a == null ? "" : a.optString("src").replace("{width}", "480");
@@ -101,6 +101,11 @@ final class Epg {
             out.put(ch.getString("id"), list);
         }
         return out;
+    }
+
+    /** Some feeds contain a literal backslash-n instead of a line break. */
+    static String cleanDesc(String s) {
+        return s.replaceAll("\\\\r\\\\n|\\\\n|\\\\r", " ").replaceAll("\\s+", " ").trim();
     }
 
     private static String xmlText(String line, String tag) {
@@ -140,7 +145,7 @@ final class Epg {
             }
             if (line.contains("<title")) cur.title = xmlText(line, "title");
             else if (line.contains("<sub-title")) cur.sub = xmlText(line, "sub-title");
-            else if (line.contains("<desc")) cur.desc = xmlText(line, "desc");
+            else if (line.contains("<desc")) cur.desc = cleanDesc(xmlText(line, "desc"));
             else if (line.contains("<icon")) {
                 Matcher m = Pattern.compile("src=\"([^\"]+)\"").matcher(line);
                 if (m.find()) cur.img = unescape(m.group(1)).replaceFirst("^http://", "https://");
