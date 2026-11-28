@@ -28,3 +28,12 @@ at the latest after 12 hours. Rules live in `TimerStore` (unit tested). This onl
 Search: mediathekviewweb.de API. Preview images: og:image of the broadcaster pages (`Preview`). Live programme:
 ARD program API plus a community XMLTV file for ZDF/ORF/Sport1 (`Epg`). Live stream URLs and logos are in
 `index.html` / `assets/logos` and can go stale.
+
+## Licence and credits
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
+
+- **Origin:** this app is a client of the existing [MediathekViewWeb](https://github.com/mediathekview/mediathekviewweb) service (`https://mediathekviewweb.de/api/query`) and of the film list that the [MediathekView](https://github.com/mediathekview/MediathekView) project collects from the public broadcasters' media libraries. Both projects are licensed under the **GPL-3.0**, as is this app. No source code of them is copied here; their API is used and their idea is credited. Thanks to the MediathekView team.
+- **Content:** the films, streams and programme data belong to the broadcasters (ARD, ZDF, ARTE, 3sat, ORF, SRF and others); they are only linked and played, never stored. The programme information of the live view comes from the ARD programme API and a community XMLTV file ([epgshare01.online](https://epgshare01.online/)).
+- **Logos:** the channel logos in `app/src/main/assets/logos` are trademarks of the respective broadcasters and are shown only to identify the channels. They are not covered by the GPL; if you redistribute the app, check their terms of use.
+- **Libraries:** AndroidX Media3 / ExoPlayer (Apache-2.0); JUnit (EPL-1.0) and org.json (tests only).
