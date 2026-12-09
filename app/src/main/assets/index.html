@@ -130,7 +130,11 @@
   .pad { grid-template-columns:repeat(3, 1fr); max-width:340px; }
   .pad button { min-height:56px; }
   .dots { font-size:30px; }
+  .help { font-size:14px; line-height:1.35; margin-bottom:8px; color:#d6dee6; }
+  .help b { color:var(--accent); font-weight:normal; }
+  #bInfo { position:fixed; left:10px; bottom:10px; z-index:40; width:40px; height:40px; padding:0; border-radius:50%; font-size:20px; }
   .hidden { display:none !important; }
+  body { padding-bottom:64px; }   /* room under the list for the info button */
 </style>
 </head>
 <body>
@@ -170,6 +174,7 @@
 <div id="status"></div>
 <div id="list"></div>
 <button id="more" class="item hidden">Mehr laden</button>
+<button id="bInfo" title="Hilfe">ℹ</button>
 <div id="overlay" class="hidden"></div>
 <div id="lock" class="hidden"></div>
 
@@ -704,14 +709,14 @@
       moreEl.classList.toggle('hidden', !search.more);
       if (!search.loading) {
         statusEl.textContent = search.total ? (search.total >= 10000 ? 'über 10.000' : search.total) +
-          ' Treffer · Tippen = abspielen, halten = Menü' : (search.started ? 'Keine Treffer' : '');
+          ' Treffer' : (search.started ? 'Keine Treffer' : '');
       }
     } else if (tab === 'favs') {
-      statusEl.textContent = favs.length + ' Favoriten · Tippen = abspielen, halten = Menü';
+      statusEl.textContent = favs.length + ' Favoriten';
       if (favs.length) toolbarButton('▶ Alle abspielen', function () { playItems(favs, 0); });
       favs.forEach(function (it, i) { addItem(it, i, favs); });
     } else if (tab === 'playlist') {
-      statusEl.textContent = playlist.length + ' in der Playlist · Tippen = ab hier abspielen, halten = Menü';
+      statusEl.textContent = playlist.length + ' in der Playlist';
       if (playlist.length) {
         toolbarButton('▶ Playlist abspielen', function () { playItems(playlist, 0); });
         toolbarButton('Leeren', function () {
@@ -821,7 +826,7 @@
     openMenu('Sender wählen', all, opts);
     overlayEl.onClose = function () { startSearch(); };
   };
-  // Recent searches: dropdown of the search bar; an entry keeps the text and all filters. Holding OK deletes it.
+  // Recent searches: dropdown of the search bar; an entry keeps the text and all filters. Holding it offers to delete it.
   function sameFilter(a, b) {
     return JSON.stringify([a.query, a.channels, a.len, a.sort]) === JSON.stringify([b.query, b.channels, b.len, b.sort]);
   }
@@ -833,11 +838,15 @@
           filter = { query: s.query, channels: s.channels.slice(), len: s.len, sort: s.sort };
           qEl.value = s.query; startSearch();
         }, longPress: function () {
-          saved = saved.filter(function (x) { return x !== s; }); save('saved', saved);
-          openMenu(title, build(), opts);
+          openMenu(filterName(s), [
+            { label: '✕ Aus den letzten Suchen löschen', keepOpen: true, fn: function () {
+              saved = saved.filter(function (x) { return x !== s; }); save('saved', saved);
+            } },
+            { label: 'Abbrechen', keepOpen: true, fn: function () {} }
+          ], { rebuild: build, initialFocus: 1 });
         } };
       });
-      btns.push({ label: saved.length ? 'Schließen · Eintrag gedrückt halten = löschen' : 'Noch keine Suchen · Schließen', fn: function () {} });
+      btns.push({ label: saved.length ? 'Schließen' : 'Noch keine Suchen · Schließen', fn: function () {} });
       return btns;
     }
     openMenu(title, build(), opts);
@@ -852,6 +861,24 @@
     qEl.value = ''; startSearch();
   };
   moreEl.onclick = function () { fetchMore(false); };
+  // One help page instead of hints all over the screen.
+  var HELP = [['Suchen', '▾ neben dem Suchfeld: die letzten Suchen mit Sendern, Länge und Sortierung, gedrückt halten = löschen. ✕ setzt Suche und Filter zurück.'],
+    ['Listen', 'Tippen = abspielen. Gedrückt halten = Menü (Favorit, Playlist, ab hier alle abspielen). Oben: ▦/▤/☰ wechselt Liste, Kacheln und Bildliste; „Qualität“ wählt HD, Normal oder Niedrig.'],
+    ['Im Video', '„Autoplay an“: nach der Sendung kommt der nächste Treffer der Liste, sonst ist danach Schluss. Dazu Untertitel an/aus und ★ Favorit. Läuft auch mit ausgeschaltetem Bildschirm weiter. Live: zurück = Anfang der laufenden Sendung, nochmal = Sendung davor; vor = wieder live.'],
+    ['Kinder-Timer', '⏱ im Video: Minuten wählen und starten (beim ersten Mal eine PIN festlegen). Nochmal tippen = Timer mit PIN beenden. „Letzte Folge“: nur noch diese Folge, danach gesperrt. Gesperrt bleibt die App bis zur PIN, längstens 12 Stunden.']];
+  $('bInfo').onclick = function () {
+    opener = { idx: -1, el: $('bInfo') };
+    overlayEl.dataset.pad = '';
+    overlayEl.innerHTML = '<h2>So geht’s</h2>';
+    HELP.forEach(function (h) {
+      var d = document.createElement('div'); d.className = 'help';
+      var b = document.createElement('b'); b.textContent = h[0] + ': '; d.appendChild(b);
+      d.appendChild(document.createTextNode(h[1])); overlayEl.appendChild(d);
+    });
+    var c = document.createElement('button'); c.textContent = 'Schließen'; c.onclick = closeMenu; overlayEl.appendChild(c);
+    overlayEl.classList.remove('hidden');
+    c.focus();
+  };
 
   // ---- kids timer ----
   // Started, ended (PIN) and set up in the player; rules and state live in the app (TimerStore).
