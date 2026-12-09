@@ -821,7 +821,7 @@
     openMenu('Sender wählen', all, opts);
     overlayEl.onClose = function () { startSearch(); };
   };
-  // Recent searches: dropdown of the search bar; an entry keeps the text and all filters. Holding OK deletes it.
+  // Recent searches: dropdown of the search bar; an entry keeps the text and all filters. Holding it offers to delete it.
   function sameFilter(a, b) {
     return JSON.stringify([a.query, a.channels, a.len, a.sort]) === JSON.stringify([b.query, b.channels, b.len, b.sort]);
   }
@@ -833,8 +833,12 @@
           filter = { query: s.query, channels: s.channels.slice(), len: s.len, sort: s.sort };
           qEl.value = s.query; startSearch();
         }, longPress: function () {
-          saved = saved.filter(function (x) { return x !== s; }); save('saved', saved);
-          openMenu(title, build(), opts);
+          openMenu(filterName(s), [
+            { label: '✕ Aus den letzten Suchen löschen', keepOpen: true, fn: function () {
+              saved = saved.filter(function (x) { return x !== s; }); save('saved', saved);
+            } },
+            { label: 'Abbrechen', keepOpen: true, fn: function () {} }
+          ], { rebuild: build, initialFocus: 1 });
         } };
       });
       btns.push({ label: saved.length ? 'Schließen · Eintrag gedrückt halten = löschen' : 'Noch keine Suchen · Schließen', fn: function () {} });
