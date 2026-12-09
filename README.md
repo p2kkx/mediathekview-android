@@ -4,7 +4,7 @@ Android phone version of the MediathekView TV app (sibling project `mediathekvie
 existing mediathekviewweb.de server and plays the streams with ExoPlayer. The UI is a bundled web page
 (German), tuned for touch; search and playback go through a native bridge.
 
-Features: search with filters (channels, length, sort), favorites, playlist, saved searches, quality choice,
+Features: search with filters (channels, length, sort), favorites, playlist, recent searches (dropdown of the search field), quality choice,
 watch progress, list / tile / image-list views, live TV with logos and "on now" info, kids timer with PIN.
 
 Build: `gradle :app:assembleDebug` (JDK 17, Android SDK 34). Release: `gradle :app:assembleRelease`; signing reads

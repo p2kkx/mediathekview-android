@@ -155,7 +155,7 @@
 <div id="searchbar">
   <form id="f" class="row">
     <input id="q" type="search" placeholder="Suchen (Titel oder Thema)" autocomplete="off" enterkeyhint="search">
-    <button id="bSaved" type="button" title="Gespeicherte Suchen">▾</button>
+    <button id="bSaved" type="button" title="Letzte Suchen">▾</button>
     <button id="bReset" type="button" class="hidden" title="Suche und Filter zurücksetzen">✕</button>
     <button id="bGo" type="submit">Suchen</button>
   </form>
@@ -204,7 +204,7 @@
 
   var favs = load('favs', []);          // items
   var playlist = load('playlist', []);  // items
-  var saved = load('saved', []);        // {name, query, channels, len, sort}
+  var saved = load('saved', []);        // recent searches, newest first: {query, channels, len, sort}
   var quality = load('quality', 0);
   var viewMode = load('view', 'list');   // 'list', 'tiles' or 'rows' (image list)
   var progress = load('progress', {});  // id -> [positionMs, durationMs], written by the player
@@ -394,6 +394,7 @@
     buttons.forEach(function (b) {
       var el = document.createElement('button');
       el.textContent = b.label;
+      if (b.longPress) el.onLongPress = b.longPress;
       el.onclick = function () {
         b.fn();
         if (!b.keepOpen) closeMenu();
@@ -739,8 +740,20 @@
   }
 
   // ---- search flow ----
+  var RECENT_MAX = 20;
+  function remember() {
+    if (isDefaultFilter()) return;
+    var cur = { query: filter.query, channels: filter.channels.slice(), len: filter.len, sort: filter.sort };
+    saved = saved.filter(function (s) { return !sameFilter(s, cur); });
+    // same text as the newest entry: only a filter was changed, so that entry is updated instead of piling up
+    if (saved.length && cur.query && saved[0].query === cur.query) saved.shift();
+    saved.unshift(cur);
+    saved = saved.slice(0, RECENT_MAX);
+    save('saved', saved);
+  }
   function startSearch() {
     save('filter', filter);
+    remember();
     search = { offsets: {}, results: [], total: 0, more: false, loading: true, token: search.token + 1, started: true };
     statusEl.textContent = 'Lade …';
     render(false);
@@ -808,30 +821,23 @@
     openMenu('Sender wählen', all, opts);
     overlayEl.onClose = function () { startSearch(); };
   };
-  // Saved searches: dropdown of the search bar; an entry keeps the text and all filters.
+  // Recent searches: dropdown of the search bar; an entry keeps the text and all filters. Holding OK deletes it.
   function sameFilter(a, b) {
     return JSON.stringify([a.query, a.channels, a.len, a.sort]) === JSON.stringify([b.query, b.channels, b.len, b.sort]);
   }
   $('bSaved').onclick = function () {
-    filter.query = qEl.value.trim();
-    var title = 'Gespeicherte Suchen', opts = { rebuild: build };
+    var title = 'Letzte Suchen', opts = { rebuild: build };
     function build() {
-      var btns = [];
-      if (!isDefaultFilter() && !saved.some(function (s) { return sameFilter(s, filter); })) {
-        btns.push({ label: '★ Diese Suche speichern: ' + filterName(filter), keepOpen: true, fn: function () {
-          saved.unshift({ query: filter.query, channels: filter.channels.slice(), len: filter.len, sort: filter.sort });
-          save('saved', saved);
-        } });
-      }
-      saved.forEach(function (s, i) {
-        btns.push({ label: '🔍 ' + filterName(s), fn: function () {
+      var btns = saved.map(function (s) {
+        return { label: '🔍 ' + filterName(s), fn: function () {
           filter = { query: s.query, channels: s.channels.slice(), len: s.len, sort: s.sort };
           qEl.value = s.query; startSearch();
-        }, side: { label: '✕ Löschen', fn: function () {
-          saved.splice(i, 1); save('saved', saved); openMenu(title, build(), opts);
-        } } });
+        }, longPress: function () {
+          saved = saved.filter(function (x) { return x !== s; }); save('saved', saved);
+          openMenu(title, build(), opts);
+        } };
       });
-      btns.push({ label: saved.length ? 'Schließen' : 'Noch nichts gespeichert · Schließen', fn: function () {} });
+      btns.push({ label: saved.length ? 'Schließen · Eintrag gedrückt halten = löschen' : 'Noch keine Suchen · Schließen', fn: function () {} });
       return btns;
     }
     openMenu(title, build(), opts);
@@ -1014,7 +1020,7 @@
       return;
     }
     var el = document.activeElement;
-    if (!el || !el.onLongPress || !listEl.contains(el)) return;
+    if (!el || !el.onLongPress || !(listEl.contains(el) || overlayEl.contains(el))) return;
     e.preventDefault(); e.stopPropagation();
     // Key auto-repeat (or a long-press flag) means the key is being held: fire right away.
     if (e.repeat) { if (pressEl) fireLong(); return; }
