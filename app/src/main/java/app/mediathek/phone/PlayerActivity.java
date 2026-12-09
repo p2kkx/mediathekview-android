@@ -52,7 +52,9 @@ public class PlayerActivity extends Activity {
     private boolean timerActive, finishAtEnd, exhausted, warned;
     private int finishingIndex = -1;
     private long lastTick;
-    private Button timerButton, lastEpisodeButton, favoriteButton, subsButton;
+    private Button timerButton, lastEpisodeButton, favoriteButton, subsButton, autoplayButton;
+    private boolean single;      // started from one entry of a list: stop after it unless autoplay is on
+    private boolean autoplay;    // remembered in prefs "player"
     /** One show of the live program (epoch milliseconds). */
     private static final class Show {
         long b, e;
@@ -450,15 +452,35 @@ public class PlayerActivity extends Activity {
         lastEpisodeButton = controlButton("Letzte Folge", this::lockAfterThisEpisode);
         favoriteButton = controlButton("★ Favorit", this::addCurrentToFavorites);
         subsButton = controlButton("", this::toggleSubtitles);
+        autoplayButton = controlButton("", this::toggleAutoplay);
+        autoplayButton.setVisibility(View.GONE);
         updateSubsButton();
         int at = bar.indexOfChild(gear);
-        for (Button b : new Button[] {subsButton, favoriteButton, timerButton, lastEpisodeButton}) {
+        for (Button b : new Button[] {autoplayButton, subsButton, favoriteButton, timerButton, lastEpisodeButton}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.gravity = Gravity.CENTER_VERTICAL;
             lp.rightMargin = (int) (8 * d);
             bar.addView(b, at++, lp);
         }
+    }
+
+    private void toggleAutoplay() {
+        autoplay = !autoplay;
+        getSharedPreferences("player", MODE_PRIVATE).edit().putBoolean("autoplay", autoplay).apply();
+        applyPauseAtEnd();
+        if (autoplayButton != null) autoplayButton.setText(autoplay ? "Autoplay an" : "Autoplay aus");
+        Toast.makeText(this, autoplay ? "Autoplay an: danach kommt der nächste Treffer" : "Autoplay aus: nach dieser Sendung ist Schluss",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    /** Stop at the end of the current item: kids timer ran out (episode may finish) or a single entry without autoplay. */
+    private boolean stopAtEnd() {
+        return (exhausted && finishAtEnd) || (single && !autoplay);
+    }
+
+    private void applyPauseAtEnd() {
+        if (player != null) player.setPauseAtEndOfMediaItems(stopAtEnd());
     }
 
     private void updateSubsButton() {
@@ -609,8 +631,10 @@ public class PlayerActivity extends Activity {
 
             @Override
             public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-                if (exhausted && finishAtEnd && !playWhenReady
-                        && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) finish();
+                if (stopAtEnd() && !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                    saveProgress(player.getCurrentMediaItemIndex(), durations[player.getCurrentMediaItemIndex()]);
+                    finish();
+                }
             }
 
             @Override
@@ -671,6 +695,13 @@ public class PlayerActivity extends Activity {
         };
         view.setPlayer(forwarding);
         player.setMediaItems(items, getIntent().getIntExtra("start", 0), 0);
+        single = getIntent().getBooleanExtra("single", false);
+        autoplay = getSharedPreferences("player", MODE_PRIVATE).getBoolean("autoplay", false);
+        if (autoplayButton != null) {   // null when the controller layout had no room for our buttons
+            autoplayButton.setVisibility(single && urls.length > 1 ? View.VISIBLE : View.GONE);
+            autoplayButton.setText(autoplay ? "Autoplay an" : "Autoplay aus");
+        }
+        applyPauseAtEnd();
         player.prepare();
         player.play();
         handler.postDelayed(saver, SAVE_INTERVAL_MS);

@@ -18,6 +18,8 @@ Debug builds use the application id suffix `.dev`, so they never touch the real 
 - The menu row under the title scrolls sideways; the last button switches between list, tiles and image list.
 - Player: landscape; the controls hide after a few seconds. Live streams: skip-back goes to the start of the shown
   programme and, pressed again, to the one before it.
+- Tapping a search result (or favorite) plays only that one. The "Autoplay" button in the player (remembered) lets it
+  continue with the next entries of that list (up to 100).
 
 ## Kids timer
 The "Timer" button in the player (not on the main screen) limits how long videos can be watched (real playback

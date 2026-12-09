@@ -170,9 +170,9 @@ public class MainActivity extends Activity {
             }).start();
         }
 
-        /** Plays a list of {url, title} objects (JSON array) starting at the given index. */
+        /** Plays a list of {url, title} objects (JSON array) starting at the given index; single = stop after it unless autoplay is on. */
         @JavascriptInterface
-        public boolean playList(String itemsJson, int start) {
+        public boolean playList(String itemsJson, int start, boolean single) {
             if (TimerStore.of(MainActivity.this).status().locked) return false;   // kids timer: nothing starts while locked
             try {
                 JSONArray arr = new JSONArray(itemsJson);
@@ -197,6 +197,7 @@ public class MainActivity extends Activity {
                 i.putExtra("items", items);
                 i.putExtra("progs", progs);
                 i.putExtra("start", start);
+                i.putExtra("single", single);
                 startActivity(i);
                 return true;
             } catch (Exception ignored) {

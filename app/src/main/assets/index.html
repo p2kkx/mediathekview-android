@@ -347,7 +347,8 @@
     for (var i = 0; i < order.length; i++) if (it[order[i]]) return it[order[i]];
     return null;
   }
-  function playItems(items, start) {
+  // single: the player stops after the started entry unless autoplay is switched on there
+  function playItems(items, start, single) {
     if (timerStatus().locked) { checkLock(); return; }
     var out = [], startOut = 0;
     items.forEach(function (it, i) {
@@ -358,7 +359,7 @@
                 progs: it.live ? liveProgs(it) : null });  // live: no progress, no favorite
     });
     if (!out.length) { statusEl.textContent = 'Nichts zum Abspielen.'; return; }
-    if (!Android.playList(JSON.stringify(out), startOut)) checkLock();   // refused: kids timer lock
+    if (!Android.playList(JSON.stringify(out), startOut, !!single)) checkLock();   // refused: kids timer lock
   }
   function filterName(f) {
     var parts = [];
@@ -430,7 +431,7 @@
   function itemMenu(it, ctx) {
     function build() {
       var btns = [];
-      btns.push({ label: '▶ Abspielen', fn: function () { playItems([it], 0); } });
+      btns.push({ label: '▶ Abspielen', fn: function () { playFrom(ctx.list, ctx.index); } });
       if (ctx.list) {
         btns.push({ label: '▶ Ab hier alle abspielen', fn: function () { playItems(ctx.list, ctx.index); } });
       }
@@ -667,8 +668,10 @@
     listEl.appendChild(b);
   }
   function defaultAction(it, i, list) {
-    if (tab === 'playlist') playItems(list, i); else playItems([it], 0);
+    if (tab === 'playlist') playItems(list, i); else playFrom(list, i);
   }
+  // The rest of the list goes along, so autoplay in the player can continue with the next entry.
+  function playFrom(list, i) { playItems(list.slice(i, i + PLAY_ALL_MAX), 0, true); }
   function toolbarButton(label, fn) {
     var b = document.createElement('button'); b.textContent = label; b.onclick = fn;
     toolbarEl.appendChild(b);
