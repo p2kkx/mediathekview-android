@@ -20,7 +20,8 @@ Debug builds use the application id suffix `.dev`, so they never touch the real 
   programme and, pressed again, to the one before it.
 
 ## Kids timer
-The "Timer" tab limits how long videos can be watched (real playback time). First start asks for a 4-digit PIN
+The "Timer" button in the player (not on the main screen) limits how long videos can be watched (real playback
+time); tapped again while it runs it ends the timer with the PIN. First use asks for a 4-digit PIN
 (stored salted and hashed). When the time is up playback stops and the app is locked until the PIN is entered,
 at the latest after 12 hours. Rules live in `TimerStore` (unit tested). This only guards this app.
 

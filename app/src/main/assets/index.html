@@ -31,7 +31,6 @@
   #overlay { position:fixed; inset:0; background:#0a1016; padding:48px 120px; overflow:auto; z-index:50; }
   #overlay h2 { margin:0 0 12px; font-size:22px; color:var(--accent); }
   #overlay button { display:block; width:100%; text-align:left; margin-bottom:8px; }
-  .tgl { margin-left:auto; }
   /* tile view: preview images instead of titles */
   #list.tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px; }
   .tile { position:relative; display:block; width:100%; padding:0; margin:0; overflow:hidden; text-align:left;
@@ -109,7 +108,6 @@
   input { font-size:17px; padding:8px 12px; min-width:0; }
   #frow { gap:6px; }
   #frow button { padding:8px 12px; font-size:15px; }
-  .tgl { margin-left:auto; }
   input:focus { border-color:var(--accent); }
   button:focus { outline:none; border-color:transparent; background:var(--card); }
   button.on:focus { background:#3a2a1a; }
@@ -149,7 +147,6 @@
   <button data-tab="live">Live</button>
   <button data-tab="favs">Favoriten</button>
   <button data-tab="playlist">Playlist</button>
-  <button data-tab="timer">Timer</button>
   <button id="qual"></button>
   <button id="bView" title="Ansicht wechseln (Liste / Kacheln / Bildliste)"></button>
  </div>
@@ -351,16 +348,7 @@
     return null;
   }
   function playItems(items, start) {
-    var st = timerStatus();
-    if (st.locked) { checkLock(); return; }
-    if (tprefs.on && !st.active) {   // "mit Timer": the timer starts together with playback
-      if (!st.pinSet) { newPinFlow(function () { playItems(items, start); }); return; }
-      if (!Android.timerStart(tprefs.min, tprefs.finish)) {
-        statusEl.textContent = 'Der Timer konnte nicht gestartet werden.';
-        return;
-      }
-      tprefs.on = false; save('tprefs', tprefs);   // the switch applies to one start only
-    }
+    if (timerStatus().locked) { checkLock(); return; }
     var out = [], startOut = 0;
     items.forEach(function (it, i) {
       var u = streamUrl(it);
@@ -441,9 +429,7 @@
 
   function itemMenu(it, ctx) {
     function build() {
-      var st = timerStatus();
       var btns = [];
-      if (tprefs.show) btns.push(timerRow(st));
       btns.push({ label: '▶ Abspielen', fn: function () { playItems([it], 0); } });
       if (ctx.list) {
         btns.push({ label: '▶ Ab hier alle abspielen', fn: function () { playItems(ctx.list, ctx.index); } });
@@ -465,8 +451,7 @@
       btns.push({ label: 'Abbrechen', fn: function () {} });
       return btns;
     }
-    // focus starts on "Abspielen", the timer row sits above it
-    openMenu(it.title, build(), { rebuild: build, initialFocus: tprefs.show ? 1 : 0 });
+    openMenu(it.title, build(), { rebuild: build });
   }
   function swap(a, b) {
     var t = playlist[a]; playlist[a] = playlist[b]; playlist[b] = t; save('playlist', playlist);
@@ -698,7 +683,7 @@
     var navOn = document.querySelector('#nav .on');   // keep the active tab in view in the scrolling menu row
     if (navOn) $('nav').scrollLeft = navOn.offsetLeft - ($('nav').clientWidth - navOn.offsetWidth) / 2;
     $('searchbar').classList.toggle('hidden', tab !== 'search');
-    toolbarEl.classList.toggle('hidden', tab === 'search' || tab === 'timer' || tab === 'live');
+    toolbarEl.classList.toggle('hidden', tab === 'search' || tab === 'live');
     toolbarEl.innerHTML = '';
     listEl.innerHTML = '';
     listEl.className = viewMode === 'tiles' && (tab === 'search' || tab === 'favs' || tab === 'playlist') ? 'tiles' : tab === 'live' ? (viewMode === 'tiles' ? 'tiles' : viewMode === 'list' ? 'live' : '') : '';
@@ -711,8 +696,6 @@
       $('bLen').textContent = 'Länge: ' + LENGTHS[filter.len].label;
       $('bSort').textContent = filter.sort === 'desc' ? 'Neueste zuerst' : 'Älteste zuerst';
       $('bReset').classList.toggle('hidden', isDefaultFilter());
-      Array.prototype.forEach.call($('frow').querySelectorAll('.tgl'), function (n) { n.remove(); });
-      timerControl($('frow'));
       search.results.forEach(function (it, i) { addItem(it, i, search.results); });
       moreEl.classList.toggle('hidden', !search.more);
       if (!search.loading) {
@@ -721,13 +704,12 @@
       }
     } else if (tab === 'favs') {
       statusEl.textContent = favs.length + ' Favoriten · Tippen = abspielen, halten = Menü';
-      if (favs.length) { toolbarButton('▶ Alle abspielen', function () { playItems(favs, 0); }); timerControl(toolbarEl); }
+      if (favs.length) toolbarButton('▶ Alle abspielen', function () { playItems(favs, 0); });
       favs.forEach(function (it, i) { addItem(it, i, favs); });
     } else if (tab === 'playlist') {
       statusEl.textContent = playlist.length + ' in der Playlist · Tippen = ab hier abspielen, halten = Menü';
       if (playlist.length) {
         toolbarButton('▶ Playlist abspielen', function () { playItems(playlist, 0); });
-        timerControl(toolbarEl);
         toolbarButton('Leeren', function () {
           openMenu('Playlist wirklich leeren?', [
             { label: 'Ja, leeren', fn: function () { playlist = []; save('playlist', playlist); } },
@@ -740,8 +722,6 @@
       statusEl.textContent = '';
       sortedLive().forEach(addLive);
       loadEpg();
-    } else {
-      renderTimer();
     }
     if (idx >= 0 && listEl.children.length) {
       listEl.children[Math.min(idx, listEl.children.length - 1)].focus();
@@ -864,12 +844,9 @@
   };
   moreEl.onclick = function () { fetchMore(false); };
 
-  // Called by the app when it returns from the player: pick up new watch progress.
   // ---- kids timer ----
-  // Rules and state live in the app (TimerStore); this is only the UI.
-  var DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120];
-  var tprefs = Object.assign({ min: 30, finish: true, on: false, show: true }, load('tprefs', {}));   // on = start the timer when playing
-  tprefs.on = false;   // the switch is never on after an app start: minutes and options are remembered, the start is manual
+  // Started, ended (PIN) and set up in the player; rules and state live in the app (TimerStore).
+  // The page only shows the lock screen once the time is up.
   var lockEl = $('lock');
 
   function timerStatus() {
@@ -918,133 +895,6 @@
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) activePad.add(e.key); }
     else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) activePad.back(); }
   }, true);
-
-  function askPin(title, msg, onPin) {
-    if (overlayEl.classList.contains('hidden')) opener = { idx: focusIndex(), el: document.activeElement };
-    overlayEl.classList.remove('hidden');
-    buildPad(overlayEl, title, msg, function (pin) { closeMenu(); onPin(pin); }, function () { closeMenu(); });
-  }
-
-  // Asks for the PIN, shows "wrong"/"wait" messages and asks again until it is right or cancelled.
-  function askPinChecked(title, call, done) {
-    function ask(msg) {
-      askPin(title, msg, function (pin) {
-        var r = JSON.parse(call(pin));
-        if (r.ok) { done(); return; }
-        ask(r.waitSec > 0 ? 'Zu viele Versuche. Bitte ' + r.waitSec + ' s warten.' : 'Falsche PIN.');
-      });
-    }
-    ask('');
-  }
-
-  function newPinFlow(done) {
-    askPin('Neue PIN festlegen', '4 Ziffern. Mit dieser PIN wird der Timer später beendet oder entsperrt.', function (p1) {
-      askPin('PIN wiederholen', '', function (p2) {
-        if (p1 === p2 && Android.timerSetPin(p1)) { done(); return; }
-        statusEl.textContent = 'Die PINs stimmten nicht überein. Nichts wurde geändert.';
-      });
-    });
-  }
-
-  function doStart() {
-    if (Android.timerStart(tprefs.min, tprefs.finish)) setTab('timer');
-    else statusEl.textContent = 'Der Timer konnte nicht gestartet werden.';
-  }
-
-  // Toggle field + "Ändern" button: shown next to the play buttons and in the item menu.
-  // Short form for the crowded button row, long form (with the finish setting) for menus.
-  function timerLabel(st, long) {
-    if (st.active) return long ? '⏱ Timer läuft: noch ' + fmtMs(st.remainingMs) : '⏱ ' + Math.ceil(st.remainingMs / 60000) + ' min';
-    if (tprefs.on) return '⏱ ' + tprefs.min + ' min' + (long ? ' · ' + (tprefs.finish ? 'Folge zu Ende' : 'sofort stoppen') : '');
-    return long ? '⏱ Ohne Timer' : '⏱ Aus';
-  }
-  function toggleTimer() {
-    tprefs.on = !tprefs.on; save('tprefs', tprefs);
-  }
-  function timerRow(st) {
-    return {
-      label: timerLabel(st, true), keepOpen: true,
-      fn: function () { if (!st.active) toggleTimer(); },
-      side: st.active ? null : { label: 'Ändern', fn: timerSettingsMenu }
-    };
-  }
-  // The switch in the button rows: OK toggles, holding OK opens the settings.
-  function timerControl(container, before) {
-    if (!tprefs.show) return;
-    var st = timerStatus();
-    var tgl = document.createElement('button');
-    tgl.className = 'tgl' + (st.active ? ' run' : tprefs.on ? ' on' : '');
-    tgl.textContent = timerLabel(st);
-    tgl.onclick = function () {
-      if (st.active) { statusEl.textContent = 'Der Timer läuft bereits. Beenden unter „Timer“ (PIN nötig).'; return; }
-      toggleTimer(); render(false);
-      var again = container.querySelector('.tgl'); if (again) again.focus();
-    };
-    tgl.onLongPress = function () { if (!st.active) timerSettingsMenu(); };
-    container.insertBefore(tgl, before || null);
-  }
-  function timerSettingsMenu() {
-    function build() {
-      return [
-        { label: 'Beim Abspielen Timer starten: ' + (tprefs.on ? 'Ja' : 'Nein'), keepOpen: true, fn: toggleTimer },
-        { label: 'Dauer: ' + tprefs.min + ' min  (Tippen = nächste Stufe)', keepOpen: true, fn: function () {
-          tprefs.min = DURATIONS[(DURATIONS.indexOf(tprefs.min) + 1) % DURATIONS.length]; save('tprefs', tprefs);
-        } },
-        { label: 'Laufende Folge zu Ende schauen: ' + (tprefs.finish ? 'Ja' : 'Nein'), keepOpen: true, fn: function () {
-          tprefs.finish = !tprefs.finish; save('tprefs', tprefs);
-        } },
-        { label: 'Timer-Schalter aus den Zeilen entfernen', fn: function () {
-          tprefs.show = false; tprefs.on = false; save('tprefs', tprefs);
-        } },
-        { label: 'Fertig', fn: function () {} }
-      ];
-    }
-    openMenu('Timer-Einstellungen', build(), { rebuild: build });
-  }
-
-  function renderTimer() {
-    var st = timerStatus();
-    function btn(label, fn) {
-      var b = document.createElement('button'); b.className = 'item'; b.textContent = label; b.onclick = fn;
-      listEl.appendChild(b);
-    }
-    if (st.active) {
-      statusEl.textContent = 'Kinder-Timer läuft: noch ' + fmtMs(st.remainingMs) + ' Wiedergabezeit · ' +
-        (st.finishEpisode ? 'die laufende Folge darf danach zu Ende geschaut werden' : 'danach stoppt die Wiedergabe sofort');
-      btn('■ Timer beenden (PIN nötig)', function () {
-        askPinChecked('PIN zum Beenden', function (pin) { return Android.timerUnlock(pin); }, function () { setTab('timer'); });
-      });
-    } else {
-      statusEl.textContent = 'Kinder-Timer: legt fest, wie lange geschaut werden darf. Danach ist die App bis zur PIN gesperrt (spätestens nach 12 h wieder frei). Im Video: gelbe Taste oder Knopf „Letzte Folge“ = nur noch diese Folge, danach gesperrt (mit oder ohne Timer).';
-      btn('Dauer: ' + tprefs.min + ' min', function () {
-        openMenu('Wie lange darf geschaut werden?', DURATIONS.map(function (m) {
-          return { label: m + ' min', fn: function () { tprefs.min = m; save('tprefs', tprefs); } };
-        }));
-      });
-      btn('Laufende Folge noch zu Ende schauen: ' + (tprefs.finish ? 'Ja' : 'Nein'), function () {
-        tprefs.finish = !tprefs.finish; save('tprefs', tprefs); render(true);
-      });
-      btn('▶ Timer starten', function () { if (st.pinSet) doStart(); else newPinFlow(doStart); });
-    }
-    if (!st.pinSet) {
-      btn('PIN festlegen (nötig für Timer und „Letzte Folge“)', function () { newPinFlow(function () { render(true); }); });
-    }
-    if (!tprefs.show) {
-      btn('⏱ Timer-Schalter in Suche, Favoriten und Playlist wieder anzeigen', function () {
-        tprefs.show = true; save('tprefs', tprefs); render(true);
-      });
-    }
-    if (st.pinSet) {
-      btn('PIN ändern', function () {
-        askPin('Aktuelle PIN', '', function (oldPin) {
-          askPin('Neue PIN', '', function (p1) {
-            var r = JSON.parse(Android.timerChangePin(oldPin, p1));
-            statusEl.textContent = r.ok ? 'PIN geändert.' : (r.waitSec > 0 ? 'Zu viele Versuche. Bitte ' + r.waitSec + ' s warten.' : 'Falsche PIN. Nichts wurde geändert.');
-          });
-        });
-      });
-    }
-  }
 
   // Full-screen lock: shown whenever the timer has run out; only the PIN (or 12 h) releases it.
   function checkLock() {
@@ -1161,7 +1011,7 @@
       return;
     }
     var el = document.activeElement;
-    if (!el || !el.onLongPress || !(listEl.contains(el) || el.classList.contains('tgl'))) return;
+    if (!el || !el.onLongPress || !listEl.contains(el)) return;
     e.preventDefault(); e.stopPropagation();
     // Key auto-repeat (or a long-press flag) means the key is being held: fire right away.
     if (e.repeat) { if (pressEl) fireLong(); return; }

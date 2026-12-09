@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        // ---- kids timer (state and rules live in TimerStore; the page only shows them) ----
+        // ---- kids timer (state and rules live in TimerStore; the page only shows the lock screen) ----
 
         @JavascriptInterface
         public String timerStatus() {
@@ -215,25 +215,10 @@ public class MainActivity extends Activity {
                     + ",\"unlockInMs\":" + st.unlockInMs + "}";
         }
 
-        @JavascriptInterface
-        public boolean timerSetPin(String pin) {
-            return TimerStore.of(MainActivity.this).setPin(pin);
-        }
-
-        @JavascriptInterface
-        public boolean timerStart(int minutes, boolean finishEpisode) {
-            return TimerStore.of(MainActivity.this).start(minutes * 60_000L, finishEpisode);
-        }
-
         /** Ends a running timer or releases the lock. Returns {"ok":bool,"waitSec":n}. */
         @JavascriptInterface
         public String timerUnlock(String pin) {
             return result(TimerStore.of(MainActivity.this).unlock(pin));
-        }
-
-        @JavascriptInterface
-        public String timerChangePin(String oldPin, String newPin) {
-            return result(TimerStore.of(MainActivity.this).changePin(oldPin, newPin));
         }
 
         private String result(TimerStore.Result r) {

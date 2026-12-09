@@ -39,7 +39,7 @@ import java.util.List;
 public class PlayerActivity extends Activity {
     private static final long SAVE_INTERVAL_MS = 5000;
     private static final long CONTROLS_IDLE_MS = 5000;
-    private static final String NEED_PIN = "Bitte zuerst unter „Timer“ eine PIN festlegen.";
+    private static final int[] DURATIONS = {10, 15, 20, 30, 45, 60, 90, 120};
 
     private ExoPlayer player;
     private Player forwarding;
@@ -155,10 +155,11 @@ public class PlayerActivity extends Activity {
             Toast.makeText(this, "Nach dieser Folge ist bereits gesperrt.", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!timer.lockNow()) {
-            Toast.makeText(this, NEED_PIN, Toast.LENGTH_LONG).show();
+        if (!timer.status().pinSet) {
+            newPin(this::lockAfterThisEpisode);
             return;
         }
+        if (!timer.lockNow()) return;
         timerActive = false;     // the lock replaces a running timer
         exhausted = true;
         finishAtEnd = true;
@@ -168,30 +169,62 @@ public class PlayerActivity extends Activity {
         updateButtons();
     }
 
-    /** Starts the kids timer with the settings chosen on the page (stored by the page in "store"). */
-    private void startTimerFromPlayer() {
+    /** Timer button: no PIN yet = set one, timer running = end it with the PIN, else choose the minutes and start. */
+    private void onTimerButton() {
         TimerStore.Status st = timer.status();
         if (st.locked || exhausted) return;
-        if (st.active) {
-            Toast.makeText(this, "Timer läuft: noch " + minutes(st.remainingMs) + " min", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (!st.pinSet) {
-            Toast.makeText(this, NEED_PIN, Toast.LENGTH_LONG).show();
-            return;
-        }
-        int min = 30;
-        boolean finish = true;
+        if (!st.pinSet) newPin(this::onTimerButton);
+        else if (st.active) stopTimer();
+        else timerDialog();
+    }
+
+    /** Minutes and "finish the episode" are remembered in "store"/"tprefs" (the page kept them there before). */
+    private JSONObject tprefs() {
         try {
             String raw = getSharedPreferences("store", MODE_PRIVATE).getString("tprefs", "");
-            if (!raw.isEmpty()) {
-                JSONObject o = new JSONObject(raw);
-                min = o.optInt("min", 30);
-                finish = o.optBoolean("finish", true);
-            }
+            if (!raw.isEmpty()) return new JSONObject(raw);
         } catch (Exception ignored) {
             // unreadable settings: defaults
         }
+        return new JSONObject();
+    }
+
+    private void saveTprefs(int min, boolean finish) {
+        try {
+            getSharedPreferences("store", MODE_PRIVATE).edit()
+                    .putString("tprefs", tprefs().put("min", min).put("finish", finish).toString()).apply();
+        } catch (Exception ignored) {
+            // JSONObject.put only throws for NaN keys/values
+        }
+    }
+
+    private void timerDialog() {
+        JSONObject p = tprefs();
+        final int min = p.optInt("min", 30);
+        final boolean finish = p.optBoolean("finish", true);
+        final int n = DURATIONS.length;
+        String[] labels = new String[n + 2];
+        for (int i = 0; i < n; i++) labels[i] = "▶ " + DURATIONS[i] + " min" + (DURATIONS[i] == min ? "  (zuletzt)" : "");
+        labels[n] = "Laufende Folge danach zu Ende schauen: " + (finish ? "Ja" : "Nein");
+        labels[n + 1] = "PIN ändern";
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Timer starten: wie lange darf geschaut werden?")
+                .setItems(labels, (d, w) -> {
+                    if (w < n) {
+                        saveTprefs(DURATIONS[w], finish);
+                        startTimer(DURATIONS[w], finish);
+                    } else if (w == n) {
+                        saveTprefs(min, !finish);
+                        timerDialog();
+                    } else {
+                        changePin();
+                    }
+                })
+                .setNegativeButton("Abbrechen", null)
+                .show();
+    }
+
+    private void startTimer(int min, boolean finish) {
         if (timer.start(min * 60_000L, finish)) {
             timerActive = true;
             finishAtEnd = finish;
@@ -202,6 +235,70 @@ public class PlayerActivity extends Activity {
         updateButtons();
     }
 
+    private void stopTimer() {
+        askPin("Timer beenden", "Noch " + minutes(timer.status().remainingMs) + " min. PIN zum Beenden:", pin -> {
+            TimerStore.Result r = timer.unlock(pin);
+            if (r.ok) {
+                timerActive = false;
+                Toast.makeText(this, "Timer beendet", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, pinError(r), Toast.LENGTH_LONG).show();
+            }
+            updateButtons();
+        });
+    }
+
+    private void changePin() {
+        askPin("Aktuelle PIN", null, oldPin -> askPin("Neue PIN", "4 Ziffern", newPin -> {
+            TimerStore.Result r = timer.changePin(oldPin, newPin);
+            Toast.makeText(this, r.ok ? "PIN geändert." : pinError(r) + " Nichts wurde geändert.", Toast.LENGTH_LONG).show();
+        }));
+    }
+
+    private void newPin(final Runnable then) {
+        askPin("Neue PIN festlegen", "4 Ziffern. Damit wird der Timer beendet und die Sperre aufgehoben.", p1 ->
+                askPin("PIN wiederholen", null, p2 -> {
+                    if (p1.equals(p2) && timer.setPin(p1)) then.run();
+                    else Toast.makeText(this, "Die PINs stimmten nicht überein. Nichts wurde geändert.", Toast.LENGTH_LONG).show();
+                }));
+    }
+
+    private static String pinError(TimerStore.Result r) {
+        return r.waitMs > 0 ? "Zu viele Versuche. Bitte " + (r.waitMs + 999) / 1000 + " s warten." : "Falsche PIN.";
+    }
+
+    private interface PinListener {
+        void onPin(String pin);
+    }
+
+    /** 4-digit PIN entry; the remote's number keys type into it, the fourth digit confirms. */
+    private void askPin(String title, String msg, final PinListener onPin) {
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        in.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(4)});
+        in.setGravity(Gravity.CENTER);
+        in.setTextSize(28);
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(msg)
+                .setView(in)
+                .setNegativeButton("Abbrechen", null)
+                .create();
+        in.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void afterTextChanged(android.text.Editable e) {
+                if (e.length() == 4 && dlg.isShowing()) {
+                    dlg.dismiss();
+                    onPin.onPin(e.toString());
+                }
+            }
+        });
+        dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        dlg.show();
+        in.requestFocus();
+    }
+
     private static long minutes(long ms) {
         return Math.max(1, (ms + 59_999) / 60_000);
     }
@@ -209,7 +306,7 @@ public class PlayerActivity extends Activity {
     private void updateButtons() {
         if (timerButton == null || timer == null) return;
         TimerStore.Status st = timer.status();
-        timerButton.setText(st.active ? "⏱ noch " + minutes(st.remainingMs) + " min" : "⏱ Timer starten");
+        timerButton.setText(st.active ? "⏱ noch " + minutes(st.remainingMs) + " min · beenden" : "⏱ Timer starten");
         timerButton.setEnabled(!st.locked);
         lastEpisodeButton.setEnabled(!(exhausted && finishAtEnd));
     }
@@ -349,7 +446,7 @@ public class PlayerActivity extends Activity {
         if (gear == null || !(gear.getParent() instanceof LinearLayout)) return;   // layout changed: skip the extras
         LinearLayout bar = (LinearLayout) gear.getParent();
         final float d = getResources().getDisplayMetrics().density;
-        timerButton = controlButton("⏱ Timer starten", this::startTimerFromPlayer);
+        timerButton = controlButton("⏱ Timer starten", this::onTimerButton);
         lastEpisodeButton = controlButton("Letzte Folge", this::lockAfterThisEpisode);
         favoriteButton = controlButton("★ Favorit", this::addCurrentToFavorites);
         subsButton = controlButton("", this::toggleSubtitles);
