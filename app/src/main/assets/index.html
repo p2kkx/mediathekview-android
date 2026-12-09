@@ -149,7 +149,6 @@
   <button data-tab="live">Live</button>
   <button data-tab="favs">Favoriten</button>
   <button data-tab="playlist">Playlist</button>
-  <button data-tab="saved">Gespeichert</button>
   <button data-tab="timer">Timer</button>
   <button id="qual"></button>
   <button id="bView" title="Ansicht wechseln (Liste / Kacheln / Bildliste)"></button>
@@ -159,6 +158,7 @@
 <div id="searchbar">
   <form id="f" class="row">
     <input id="q" type="search" placeholder="Suchen (Titel oder Thema)" autocomplete="off" enterkeyhint="search">
+    <button id="bSaved" type="button" title="Gespeicherte Suchen">▾</button>
     <button id="bReset" type="button" class="hidden" title="Suche und Filter zurücksetzen">✕</button>
     <button id="bGo" type="submit">Suchen</button>
   </form>
@@ -166,7 +166,6 @@
     <button id="bChan"></button>
     <button id="bLen"></button>
     <button id="bSort"></button>
-    <button id="bSave">★ Speichern</button>
     <button id="bAll">▶ Alle abspielen</button>
   </div>
 </div>
@@ -685,24 +684,6 @@
   function defaultAction(it, i, list) {
     if (tab === 'playlist') playItems(list, i); else playItems([it], 0);
   }
-  function addSaved(s, i) {
-    var b = document.createElement('button');
-    b.className = 'item';
-    b.textContent = filterName(s);
-    function run() {
-      filter = { query: s.query, channels: s.channels.slice(), len: s.len, sort: s.sort };
-      qEl.value = s.query; setTab('search'); startSearch();
-    }
-    b.onclick = run;
-    b.onLongPress = function () {
-      openMenu(filterName(s), [
-        { label: '🔍 Suche ausführen', fn: run },
-        { label: '✕ Löschen', fn: function () { saved.splice(i, 1); save('saved', saved); } },
-        { label: 'Abbrechen', fn: function () {} }
-      ]);
-    };
-    listEl.appendChild(b);
-  }
   function toolbarButton(label, fn) {
     var b = document.createElement('button'); b.textContent = label; b.onclick = fn;
     toolbarEl.appendChild(b);
@@ -717,7 +698,7 @@
     var navOn = document.querySelector('#nav .on');   // keep the active tab in view in the scrolling menu row
     if (navOn) $('nav').scrollLeft = navOn.offsetLeft - ($('nav').clientWidth - navOn.offsetWidth) / 2;
     $('searchbar').classList.toggle('hidden', tab !== 'search');
-    toolbarEl.classList.toggle('hidden', tab === 'search' || tab === 'saved' || tab === 'timer' || tab === 'live');
+    toolbarEl.classList.toggle('hidden', tab === 'search' || tab === 'timer' || tab === 'live');
     toolbarEl.innerHTML = '';
     listEl.innerHTML = '';
     listEl.className = viewMode === 'tiles' && (tab === 'search' || tab === 'favs' || tab === 'playlist') ? 'tiles' : tab === 'live' ? (viewMode === 'tiles' ? 'tiles' : viewMode === 'list' ? 'live' : '') : '';
@@ -759,9 +740,6 @@
       statusEl.textContent = '';
       sortedLive().forEach(addLive);
       loadEpg();
-    } else if (tab === 'saved') {
-      statusEl.textContent = saved.length + ' gespeicherte Suchen · Tippen = ausführen, halten = Menü';
-      saved.forEach(addSaved);
     } else {
       renderTimer();
     }
@@ -847,17 +825,33 @@
     openMenu('Sender wählen', all, opts);
     overlayEl.onClose = function () { startSearch(); };
   };
-  $('bSave').onclick = function () {
+  // Saved searches: dropdown of the search bar; an entry keeps the text and all filters.
+  function sameFilter(a, b) {
+    return JSON.stringify([a.query, a.channels, a.len, a.sort]) === JSON.stringify([b.query, b.channels, b.len, b.sort]);
+  }
+  $('bSaved').onclick = function () {
     filter.query = qEl.value.trim();
-    if (!filter.query && !filter.channels.length && !filter.len && filter.sort === 'desc') {
-      statusEl.textContent = 'Nichts zu speichern: erst Suchbegriff oder Filter wählen.';
-      return;
+    var title = 'Gespeicherte Suchen', opts = { rebuild: build };
+    function build() {
+      var btns = [];
+      if (!isDefaultFilter() && !saved.some(function (s) { return sameFilter(s, filter); })) {
+        btns.push({ label: '★ Diese Suche speichern: ' + filterName(filter), keepOpen: true, fn: function () {
+          saved.unshift({ query: filter.query, channels: filter.channels.slice(), len: filter.len, sort: filter.sort });
+          save('saved', saved);
+        } });
+      }
+      saved.forEach(function (s, i) {
+        btns.push({ label: '🔍 ' + filterName(s), fn: function () {
+          filter = { query: s.query, channels: s.channels.slice(), len: s.len, sort: s.sort };
+          qEl.value = s.query; startSearch();
+        }, side: { label: '✕ Löschen', fn: function () {
+          saved.splice(i, 1); save('saved', saved); openMenu(title, build(), opts);
+        } } });
+      });
+      btns.push({ label: saved.length ? 'Schließen' : 'Noch nichts gespeichert · Schließen', fn: function () {} });
+      return btns;
     }
-    var entry = { query: filter.query, channels: filter.channels.slice(), len: filter.len, sort: filter.sort };
-    var key = JSON.stringify([entry.query, entry.channels, entry.len, entry.sort]);
-    var dup = saved.some(function (s) { return JSON.stringify([s.query, s.channels, s.len, s.sort]) === key; });
-    if (!dup) { saved.unshift(entry); save('saved', saved); }
-    statusEl.textContent = dup ? 'Suche war schon gespeichert.' : 'Suche gespeichert.';
+    openMenu(title, build(), opts);
   };
   $('bAll').onclick = playAll;
   $('bView').onclick = function () {
