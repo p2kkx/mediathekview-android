@@ -1,15 +1,22 @@
 package app.mediathek.phone;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -65,7 +72,7 @@ public class MainActivity extends Activity {
         return c;
     }
 
-    private static String download(String url) throws Exception {
+    private static String fetchText(String url) throws Exception {
         java.net.HttpURLConnection c = open(url);
         StringBuilder sb = new StringBuilder();
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
@@ -135,6 +142,27 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         webView.destroy();
         super.onDestroy();
+    }
+
+    private void startDownload(String url, String name) {
+        // before Android 10 the public folder needs the storage permission
+        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, 2);
+            Toast.makeText(this, "Bitte erlauben und dann noch einmal herunterladen.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            String file = name.replaceAll("[/\\\\]", " ").trim();
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url.replaceFirst("^http://", "https://")))
+                    .setTitle(file)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, file);
+            ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
+            Toast.makeText(this, "Download gestartet: Ordner „Downloads“", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Download nicht möglich.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void deliver(String callbackId, String payload) {
@@ -283,7 +311,7 @@ public class MainActivity extends Activity {
                         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
                         f.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Berlin"));
                         String day = f.format(new java.util.Date(now - 6 * 3600_000L));   // the ARD program day starts at 05:30
-                        out = Epg.nowAndNext(download("https://programm-api.ard.de/program/api/program?day=" + day), now);
+                        out = Epg.nowAndNext(fetchText("https://programm-api.ard.de/program/api/program?day=" + day), now);
                     } else {
                         out = Epg.toJson(xmltvCache(now), now);
                     }
@@ -292,6 +320,12 @@ public class MainActivity extends Activity {
                     deliver(callbackId, "{\"err\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
                 }
             });
+        }
+
+        /** Saves a video file into the public Downloads folder; the system shows progress and result. */
+        @JavascriptInterface
+        public void download(String url, String name) {
+            runOnUiThread(() -> startDownload(url, name));
         }
 
         @JavascriptInterface

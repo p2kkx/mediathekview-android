@@ -21,6 +21,7 @@ Debug builds use the application id suffix `.dev`, so they never touch the real 
 - Icons next to the title: live TV, favorites, playlist, view (list, tiles, image list). Tapping the active icon
   (or the title) leads back to the search.
 - Search row: recent searches (arrow inside the field), search, filter (channels, length, sort, reset).
+- Holding an entry also offers "Herunterladen" (video files only, not HLS streams); saved to Downloads.
 - "Alle abspielen" is the bar at the bottom. Videos play in HD where available.
 - Player: landscape; the controls hide after a few seconds. Live streams: skip-back goes to the start of the shown
   programme and, pressed again, to the one before it.
