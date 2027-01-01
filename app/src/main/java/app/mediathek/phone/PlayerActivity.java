@@ -308,12 +308,25 @@ public class PlayerActivity extends Activity {
     private void updateButtons() {
         if (timerButton == null || timer == null) return;
         TimerStore.Status st = timer.status();
-        timerButton.setText(st.active ? "⏱ noch " + minutes(st.remainingMs) + " min · beenden" : "⏱ Timer starten");
+        timerButton.setText(st.active ? minutes(st.remainingMs) + " min" : "");
+        describe(timerButton, st.active ? "Timer beenden" : "Timer starten");
+        tint(timerButton, st.active);
         timerButton.setEnabled(!st.locked);
         lastEpisodeButton.setEnabled(!(exhausted && finishAtEnd));
     }
 
-    private Button controlButton(String label, final Runnable onClick) {
+    /** Label for screen readers and, on Android 8+, the tooltip shown when holding the button. */
+    private static void describe(Button b, String text) {
+        b.setContentDescription(text);
+        if (android.os.Build.VERSION.SDK_INT >= 26) b.setTooltipText(text);
+    }
+
+    /** Orange icon = switched on. */
+    private static void tint(Button b, boolean on) {
+        b.getCompoundDrawables()[0].mutate().setTint(on ? Color.rgb(255, 107, 0) : Color.WHITE);
+    }
+
+    private Button controlButton(int icon, String description, final Runnable onClick) {
         final float d = getResources().getDisplayMetrics().density;
         final GradientDrawable normal = new GradientDrawable();
         normal.setColor(Color.argb(150, 20, 28, 38));
@@ -323,11 +336,12 @@ public class PlayerActivity extends Activity {
         focused.setCornerRadius(8 * d);
         focused.setStroke((int) (2 * d), Color.rgb(255, 107, 0));
         final Button b = new Button(this);
-        b.setText(label);
+        b.setCompoundDrawablesWithIntrinsicBounds(icon, 0, 0, 0);
+        describe(b, description);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setTextSize(14);
-        b.setPadding((int) (12 * d), (int) (4 * d), (int) (12 * d), (int) (4 * d));
+        b.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
         b.setMinHeight(0);
         b.setMinimumHeight(0);
         b.setMinWidth(0);
@@ -448,11 +462,11 @@ public class PlayerActivity extends Activity {
         if (gear == null || !(gear.getParent() instanceof LinearLayout)) return;   // layout changed: skip the extras
         LinearLayout bar = (LinearLayout) gear.getParent();
         final float d = getResources().getDisplayMetrics().density;
-        timerButton = controlButton("⏱ Timer starten", this::onTimerButton);
-        lastEpisodeButton = controlButton("Letzte Folge", this::lockAfterThisEpisode);
-        favoriteButton = controlButton("★ Favorit", this::addCurrentToFavorites);
-        subsButton = controlButton("", this::toggleSubtitles);
-        autoplayButton = controlButton("", this::toggleAutoplay);
+        timerButton = controlButton(R.drawable.ic_timer, "Timer starten", this::onTimerButton);
+        lastEpisodeButton = controlButton(R.drawable.ic_lock, "Letzte Folge: danach sperren", this::lockAfterThisEpisode);
+        favoriteButton = controlButton(R.drawable.ic_star, "Zu Favoriten", this::addCurrentToFavorites);
+        subsButton = controlButton(R.drawable.ic_subtitles, "Untertitel", this::toggleSubtitles);
+        autoplayButton = controlButton(R.drawable.ic_autoplay, "Autoplay", this::toggleAutoplay);
         autoplayButton.setVisibility(View.GONE);
         updateSubsButton();
         int at = bar.indexOfChild(gear);
@@ -469,7 +483,7 @@ public class PlayerActivity extends Activity {
         autoplay = !autoplay;
         getSharedPreferences("player", MODE_PRIVATE).edit().putBoolean("autoplay", autoplay).apply();
         applyPauseAtEnd();
-        if (autoplayButton != null) autoplayButton.setText(autoplay ? "Autoplay an" : "Autoplay aus");
+        updateAutoplayButton();
         Toast.makeText(this, autoplay ? "Autoplay an: danach kommt der nächste Treffer" : "Autoplay aus: nach dieser Sendung ist Schluss",
                 Toast.LENGTH_SHORT).show();
     }
@@ -484,7 +498,15 @@ public class PlayerActivity extends Activity {
     }
 
     private void updateSubsButton() {
-        if (subsButton != null) subsButton.setText(subsOff ? "Untertitel an" : "Untertitel aus");
+        if (subsButton == null) return;
+        describe(subsButton, subsOff ? "Untertitel an" : "Untertitel aus");
+        tint(subsButton, !subsOff);
+    }
+
+    private void updateAutoplayButton() {
+        if (autoplayButton == null) return;
+        describe(autoplayButton, autoplay ? "Autoplay aus" : "Autoplay an");
+        tint(autoplayButton, autoplay);
     }
 
     /** Turns subtitles (all text tracks) off or on and remembers the choice. */
@@ -699,7 +721,7 @@ public class PlayerActivity extends Activity {
         autoplay = getSharedPreferences("player", MODE_PRIVATE).getBoolean("autoplay", false);
         if (autoplayButton != null) {   // null when the controller layout had no room for our buttons
             autoplayButton.setVisibility(single && urls.length > 1 ? View.VISIBLE : View.GONE);
-            autoplayButton.setText(autoplay ? "Autoplay an" : "Autoplay aus");
+            updateAutoplayButton();
         }
         applyPauseAtEnd();
         player.prepare();

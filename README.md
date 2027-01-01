@@ -1,11 +1,14 @@
 # MediathekView Smartphone
 
+> **Original project:** [MediathekView](https://mediathekview.de), the desktop application for Windows, macOS and
+> Linux ([source](https://github.com/mediathekview/MediathekView)). The search uses
+> [MediathekViewWeb](https://github.com/mediathekview/mediathekviewweb). This is an independent, unofficial client.
+
 Android phone version of the MediathekView TV app (sibling project `mediathekview-tv`): it searches the
 existing mediathekviewweb.de server and plays the streams with ExoPlayer. The UI is a bundled web page
 (German), tuned for touch; search and playback go through a native bridge.
 
-Features: search with filters (channels, length, sort), favorites, playlist, recent searches (dropdown of the search field), quality choice,
-watch progress, list / tile / image-list views, live TV with logos and "on now" info, kids timer with PIN.
+Features: search with filters (channels, length, sort), favorites, playlist, recent searches (dropdown of the search field), watch progress, list / tile / image-list views, live TV with logos and "on now" info, kids timer with PIN.
 
 Build: `gradle :app:assembleDebug` (JDK 17, Android SDK 34). Release: `gradle :app:assembleRelease`; signing reads
 `keystore.properties` (git-ignored, points to `~/.android/mediathekview-tv-release.jks`), without it the APK is unsigned.
@@ -15,14 +18,17 @@ Debug builds use the application id suffix `.dev`, so they never touch the real 
 
 ## Touch
 - Tap plays; holding an entry for half a second opens its menu (favorite, playlist, ...).
-- The menu row under the title scrolls sideways; the last button switches between list, tiles and image list.
+- Icons next to the title: live TV, favorites, playlist, view (list, tiles, image list). Tapping the active icon
+  (or the title) leads back to the search.
+- Search row: recent searches (arrow inside the field), search, filter (channels, length, sort, reset).
+- "Alle abspielen" is the bar at the bottom. Videos play in HD where available.
 - Player: landscape; the controls hide after a few seconds. Live streams: skip-back goes to the start of the shown
   programme and, pressed again, to the one before it.
-- Tapping a search result (or favorite) plays only that one. The "Autoplay" button in the player (remembered) lets it
+- Tapping a search result (or favorite) plays only that one. The autoplay button in the player (remembered) lets it
   continue with the next entries of that list (up to 100).
 
 ## Kids timer
-The "Timer" button in the player (not on the main screen) limits how long videos can be watched (real playback
+The timer button in the player (not on the main screen) limits how long videos can be watched (real playback
 time); tapped again while it runs it ends the timer with the PIN. First use asks for a 4-digit PIN
 (stored salted and hashed). When the time is up playback stops and the app is locked until the PIN is entered,
 at the latest after 12 hours. Rules live in `TimerStore` (unit tested). This only guards this app.
@@ -31,6 +37,9 @@ at the latest after 12 hours. Rules live in `TimerStore` (unit tested). This onl
 Search: mediathekviewweb.de API. Preview images: og:image of the broadcaster pages (`Preview`). Live programme:
 ARD program API plus a community XMLTV file for ZDF/ORF/Sport1 (`Epg`). Live stream URLs and logos are in
 `index.html` / `assets/logos` and can go stale.
+
+Ready-made APKs are attached to the [releases](https://github.com/p2kkx/mediathekview-android/releases). Web version:
+<https://p2kkx.github.io/mediathekview-web/> ([source](https://github.com/p2kkx/mediathekview-web)).
 
 ## Licence and credits
 

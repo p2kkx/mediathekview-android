@@ -10,8 +10,6 @@
   body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.25 sans-serif; padding:12px 36px 36px; }
   h1 { margin:0 6px 0 0; font-size:19px; color:var(--accent); }
   .row { display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
-  #frow { gap:6px; }
-  #frow button { padding:5px 10px; font-size:16px; }
   form#f { width:100%; flex-wrap:nowrap; }
   input { flex:1 1 auto; min-width:0; font-size:20px; padding:6px 14px; border-radius:10px; border:3px solid transparent;
           background:var(--card); color:var(--fg); }
@@ -103,11 +101,8 @@
   #nav { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
   #nav::-webkit-scrollbar { display:none; }
   #nav button { flex:none; padding:8px 14px; }
-  #tabs [data-tab="search"] { margin-left:0; }
   button { font-size:16px; padding:8px 14px; min-height:40px; }
   input { font-size:17px; padding:8px 12px; min-width:0; }
-  #frow { gap:6px; }
-  #frow button { padding:8px 12px; font-size:15px; }
   input:focus { border-color:var(--accent); }
   button:focus { outline:none; border-color:transparent; background:var(--card); }
   button.on:focus { background:#3a2a1a; }
@@ -130,46 +125,59 @@
   .pad { grid-template-columns:repeat(3, 1fr); max-width:340px; }
   .pad button { min-height:56px; }
   .dots { font-size:30px; }
+  body { padding-bottom:76px; }
+  #tabs { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  #brand { background:none; border:0; padding:0; margin:0; min-width:0; color:inherit; }
+  #brand h1 { font-size:17px; overflow:hidden; text-overflow:ellipsis; }
+  #logo { flex:none; }
+  #nav { flex:none; overflow:visible; padding:0; }
+  .ic { width:22px; height:22px; fill:currentColor; display:block; }
+  #nav button, #bGo, #bFilter { flex:none; display:flex; align-items:center; justify-content:center; width:44px; height:44px; padding:0; }
+  #bFilter.on { background:#3a2a1a; color:var(--accent); }
+  form#f { gap:6px; }
+  #qbox { position:relative; flex:1; min-width:0; display:flex; }
+  #q { width:100%; padding-right:46px; }
+  #bSaved { position:absolute; right:0; top:0; bottom:0; width:44px; padding:0; display:flex; align-items:center; justify-content:center; background:transparent !important; }
+  #status { display:flex; justify-content:space-between; gap:12px; }
+  #hint { margin-left:auto; text-align:right; }
+  #bAll { position:fixed; left:0; right:0; bottom:0; z-index:20; width:100%; min-height:56px; border-radius:0; border:0;
+          background:var(--accent); color:#101820; font-weight:bold; }
+  #bAll:active { background:#e66000; }
   .hidden { display:none !important; }
 </style>
 </head>
 <body>
 <div id="tabs">
- <div id="brand">
+ <button id="brand" type="button" aria-label="Zur Suche">
   <svg id="logo" viewBox="95 38 190 104" aria-hidden="true">
     <path fill="#FF6B00" d="M105,45 L105,135 L178,90z"/>
     <path fill="#fff" d="M192,62h88v13h-88z M192,84h66v13h-66z M192,106h80v13h-80z"/>
   </svg>
   <h1>MediathekView</h1>
- </div>
+ </button>
  <div id="nav">
-  <button data-tab="search">Suche</button>
-  <button data-tab="live">Live</button>
-  <button data-tab="favs">Favoriten</button>
-  <button data-tab="playlist">Playlist</button>
-  <button id="qual"></button>
-  <button id="bView" title="Ansicht wechseln (Liste / Kacheln / Bildliste)"></button>
+  <button data-tab="live" title="Live-TV" aria-label="Live-TV"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21,3H3c-1.1,0-2,.9-2,2v12c0,1.1.9,2,2,2h5v2h8v-2h5c1.1,0,2-.9,2-2V5c0-1.1-.9-2-2-2zM21,17H3V5h18zM10,8v6l5-3z"/></svg></button>
+  <button data-tab="favs" title="Favoriten" aria-label="Favoriten"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,17.27L18.18,21l-1.64-7.03L22,9.24l-7.19-.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z"/></svg></button>
+  <button data-tab="playlist" title="Playlist" aria-label="Playlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15,6H3v2h12zM15,10H3v2h12zM3,16h8v-2H3zM17,6v8.18c-.31-.11-.65-.18-1-.18-1.66,0-3,1.34-3,3s1.34,3,3,3 3-1.34,3-3V8h3V6z"/></svg></button>
+  <button id="bView" title="Ansicht wechseln (Liste / Kacheln / Bildliste)" aria-label="Ansicht wechseln"></button>
  </div>
 </div>
 
 <div id="searchbar">
   <form id="f" class="row">
-    <input id="q" type="search" placeholder="Suchen (Titel oder Thema)" autocomplete="off" enterkeyhint="search">
-    <button id="bSaved" type="button" title="Letzte Suchen">▾</button>
-    <button id="bReset" type="button" class="hidden" title="Suche und Filter zurücksetzen">✕</button>
-    <button id="bGo" type="submit">Suchen</button>
+    <div id="qbox">
+      <input id="q" type="text" inputmode="search" placeholder="Titel oder Thema" autocomplete="off" enterkeyhint="search" aria-label="Suchen">
+      <button id="bSaved" type="button" title="Letzte Suchen" aria-label="Letzte Suchen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,10l5,5 5-5z"/></svg></button>
+    </div>
+    <button id="bGo" type="submit" title="Suchen" aria-label="Suchen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5,14h-.79l-.28-.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09-.59 4.23-1.57l.27.28v.79l5,4.99L20.49,19zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/></svg></button>
+    <button id="bFilter" type="button" title="Sender, Länge, Sortierung" aria-label="Filter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3,17v2h6v-2zM3,5v2h10V5zM13,21v-2h8v-2h-8v-2h-2v6zM7,9v2H3v2h4v2h2V9zM21,13v-2H11v2zM15,9h2V7h4V5h-4V3h-2z"/></svg></button>
   </form>
-  <div class="row" id="frow">
-    <button id="bChan"></button>
-    <button id="bLen"></button>
-    <button id="bSort"></button>
-    <button id="bAll">▶ Alle abspielen</button>
-  </div>
 </div>
 <div id="toolbar" class="row hidden"></div>
-<div id="status"></div>
+<div id="status"><span id="count"></span><span id="hint"></span></div>
 <div id="list"></div>
 <button id="more" class="item hidden">Mehr laden</button>
+<button id="bAll" type="button" class="hidden">▶ Alle abspielen</button>
 <div id="overlay" class="hidden"></div>
 <div id="lock" class="hidden"></div>
 
@@ -190,11 +198,12 @@
     { label: 'ab 30 min', min: 1800, max: 0 },
     { label: 'ab 60 min', min: 3600, max: 0 }
   ];
-  var QUALITIES = ['HD', 'Normal', 'Niedrig'];
 
   var $ = function (id) { return document.getElementById(id); };
-  var qEl = $('q'), listEl = $('list'), statusEl = $('status'), moreEl = $('more'),
+  var qEl = $('q'), listEl = $('list'), countEl = $('count'), hintEl = $('hint'), moreEl = $('more'),
       overlayEl = $('overlay'), toolbarEl = $('toolbar');
+
+  function setStatus(count, hint) { countEl.textContent = count; hintEl.textContent = hint || ''; }
 
   // ---- persistence (native SharedPreferences) ----
   function load(key, def) {
@@ -205,12 +214,10 @@
   var favs = load('favs', []);          // items
   var playlist = load('playlist', []);  // items
   var saved = load('saved', []);        // recent searches, newest first: {query, channels, len, sort}
-  var quality = load('quality', 0);
   var viewMode = load('view', 'list');   // 'list', 'tiles' or 'rows' (image list)
   var progress = load('progress', {});  // id -> [positionMs, durationMs], written by the player
 
   // The last search settings (text, senders, length, sort) are restored on every start.
-  var DEFAULT_FILTER = { query: '', channels: [], len: 0, sort: 'desc' };
   var filter = (function () {
     var f = load('filter', {});
     return {
@@ -341,11 +348,7 @@
   ].map(function (c) { return { live: true, id: '', title: c[0] + ' (live)', channel: c[0], url_video: c[1], logo: c[2], epg: c[3] }; });
 
   function streamUrl(it) {
-    var order = [['url_video_hd', 'url_video', 'url_video_low'],
-                 ['url_video', 'url_video_hd', 'url_video_low'],
-                 ['url_video_low', 'url_video', 'url_video_hd']][quality];
-    for (var i = 0; i < order.length; i++) if (it[order[i]]) return it[order[i]];
-    return null;
+    return it.url_video_hd || it.url_video || it.url_video_low || null;
   }
   // single: the player stops after the started entry unless autoplay is switched on there
   function playItems(items, start, single) {
@@ -358,7 +361,7 @@
       out.push({ url: u, title: it.title, id: it.live ? '' : it.id, item: it.live ? null : it,
                 progs: it.live ? liveProgs(it) : null });  // live: no progress, no favorite
     });
-    if (!out.length) { statusEl.textContent = 'Nichts zum Abspielen.'; return; }
+    if (!out.length) { setStatus('Nichts zum Abspielen.'); return; }
     if (!Android.playList(JSON.stringify(out), startOut, !!single)) checkLock();   // refused: kids timer lock
   }
   function filterName(f) {
@@ -396,7 +399,9 @@
       el.textContent = b.label;
       if (b.longPress) el.onLongPress = b.longPress;
       el.onclick = function () {
+        var shown = menuState;
         b.fn();
+        if (menuState !== shown) return;   // fn opened another menu
         if (!b.keepOpen) closeMenu();
         else openMenu(title, typeof opts.rebuild === 'function' ? opts.rebuild() : buttons, opts);
       };
@@ -678,42 +683,42 @@
     toolbarEl.appendChild(b);
   }
 
+  // The icon shows the view the button switches to.
+  var VIEW_ICONS = {
+    list: 'M3,3h8v8H3zM13,3h8v8h-8zM3,13h8v8H3zM13,13h8v8h-8z',
+    tiles: 'M3,4h8v7H3zM3,13h8v7H3zM13,5h8v2h-8zM13,8h6v2h-6zM13,14h8v2h-8zM13,17h6v2h-6z',
+    rows: 'M3,5h18v2H3zM3,11h18v2H3zM3,17h18v2H3z'
+  };
+
   function render(keepFocus) {
     var idx = keepFocus ? focusIndex() : -1;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs [data-tab]'), function (b) {
       b.className = b.getAttribute('data-tab') === tab ? 'on' : '';
     });
-    $('qual').textContent = 'Qualität: ' + QUALITIES[quality];
-    var navOn = document.querySelector('#nav .on');   // keep the active tab in view in the scrolling menu row
-    if (navOn) $('nav').scrollLeft = navOn.offsetLeft - ($('nav').clientWidth - navOn.offsetWidth) / 2;
     $('searchbar').classList.toggle('hidden', tab !== 'search');
-    toolbarEl.classList.toggle('hidden', tab === 'search' || tab === 'live');
+    toolbarEl.classList.toggle('hidden', tab !== 'playlist' || !playlist.length);
     toolbarEl.innerHTML = '';
     listEl.innerHTML = '';
     listEl.className = viewMode === 'tiles' && (tab === 'search' || tab === 'favs' || tab === 'playlist') ? 'tiles' : tab === 'live' ? (viewMode === 'tiles' ? 'tiles' : viewMode === 'list' ? 'live' : '') : '';
-    $('bView').textContent = viewMode === 'list' ? '▦' : viewMode === 'tiles' ? '▤' : '☰';
+    $('bView').innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + VIEW_ICONS[viewMode] + '"/></svg>';
+    $('bAll').classList.toggle('hidden', !(tab === 'search' ? search.results : tab === 'favs' ? favs : tab === 'playlist' ? playlist : []).length);
     thumbQueue = [];
     moreEl.classList.add('hidden');
 
     if (tab === 'search') {
-      $('bChan').textContent = 'Sender: ' + (filter.channels.length || 'Alle');
-      $('bLen').textContent = 'Länge: ' + LENGTHS[filter.len].label;
-      $('bSort').textContent = filter.sort === 'desc' ? 'Neueste zuerst' : 'Älteste zuerst';
-      $('bReset').classList.toggle('hidden', isDefaultFilter());
+      $('bFilter').classList.toggle('on', !!(filter.channels.length || filter.len || filter.sort !== 'desc'));
       search.results.forEach(function (it, i) { addItem(it, i, search.results); });
       moreEl.classList.toggle('hidden', !search.more);
       if (!search.loading) {
-        statusEl.textContent = search.total ? (search.total >= 10000 ? 'über 10.000' : search.total) +
-          ' Treffer · Tippen = abspielen, halten = Menü' : (search.started ? 'Keine Treffer' : '');
+        if (search.total) setStatus((search.total >= 10000 ? 'über 10.000' : search.total) + ' Treffer', 'Tippen = abspielen, halten = Menü');
+        else setStatus(search.started ? 'Keine Treffer' : '');
       }
     } else if (tab === 'favs') {
-      statusEl.textContent = favs.length + ' Favoriten · Tippen = abspielen, halten = Menü';
-      if (favs.length) toolbarButton('▶ Alle abspielen', function () { playItems(favs, 0); });
+      setStatus(favs.length + ' Favoriten', 'Tippen = abspielen, halten = Menü');
       favs.forEach(function (it, i) { addItem(it, i, favs); });
     } else if (tab === 'playlist') {
-      statusEl.textContent = playlist.length + ' in der Playlist · Tippen = ab hier abspielen, halten = Menü';
+      setStatus(playlist.length + ' in der Playlist', 'Tippen = ab hier abspielen, halten = Menü');
       if (playlist.length) {
-        toolbarButton('▶ Playlist abspielen', function () { playItems(playlist, 0); });
         toolbarButton('Leeren', function () {
           openMenu('Playlist wirklich leeren?', [
             { label: 'Ja, leeren', fn: function () { playlist = []; save('playlist', playlist); } },
@@ -723,7 +728,7 @@
       }
       playlist.forEach(function (it, i) { addItem(it, i, playlist); });
     } else if (tab === 'live') {
-      statusEl.textContent = '';
+      setStatus('');
       sortedLive().forEach(addLive);
       loadEpg();
     }
@@ -755,19 +760,19 @@
     save('filter', filter);
     remember();
     search = { offsets: {}, results: [], total: 0, more: false, loading: true, token: search.token + 1, started: true };
-    statusEl.textContent = 'Lade …';
+    setStatus('Lade …');
     render(false);
     fetchMore(true);
   }
   function fetchMore(first) {
     var token = search.token;
     search.loading = true;
-    statusEl.textContent = 'Lade …';
+    setStatus('Lade …');
     moreEl.classList.add('hidden');
     runSearch(filter, search.offsets, PAGE, function (r) {
       if (token !== search.token) return;
       search.loading = false;
-      if (r.err) { statusEl.textContent = 'Fehler: ' + r.err; return; }
+      if (r.err) { setStatus('Fehler: ' + r.err); return; }
       var startLen = search.results.length;
       search.results = search.results.concat(r.items);
       search.offsets = r.offsets; search.total = r.total; search.more = r.more;
@@ -777,19 +782,20 @@
     });
   }
   function playAll() {
-    statusEl.textContent = 'Lade bis zu ' + PLAY_ALL_MAX + ' Sendungen …';
+    setStatus('Lade bis zu ' + PLAY_ALL_MAX + ' Sendungen …');
     runSearch(filter, {}, PLAY_ALL_MAX, function (r) {
-      if (r.err) { statusEl.textContent = 'Fehler: ' + r.err; return; }
-      statusEl.textContent = '';
+      if (r.err) { setStatus('Fehler: ' + r.err); return; }
+      render(true);
       playItems(r.items, 0);
     });
   }
 
   // ---- wiring ----
   Array.prototype.forEach.call(document.querySelectorAll('#tabs [data-tab]'), function (b) {
-    b.onclick = function () { setTab(b.getAttribute('data-tab')); };
+    // the active icon leads back to the search
+    b.onclick = function () { var t = b.getAttribute('data-tab'); setTab(t === tab ? 'search' : t); };
   });
-  $('qual').onclick = function () { quality = (quality + 1) % QUALITIES.length; save('quality', quality); render(true); };
+  $('brand').onclick = function () { setTab('search'); };
   // Read-only until OK is pressed, so D-pad navigation does not pop up the on-screen keyboard.
   function editSearch() {
     qEl.removeAttribute('readonly'); qEl.focus(); Android.showKeyboard();
@@ -802,9 +808,7 @@
     qEl.blur();
     startSearch();
   };
-  $('bLen').onclick = function () { filter.len = (filter.len + 1) % LENGTHS.length; startSearch(); $('bLen').focus(); };
-  $('bSort').onclick = function () { filter.sort = filter.sort === 'desc' ? 'asc' : 'desc'; startSearch(); $('bSort').focus(); };
-  $('bChan').onclick = function () {
+  function openChannels() {
     function build() {
       var b = CHANNELS.map(function (c) {
         var on = filter.channels.indexOf(c) >= 0;
@@ -816,11 +820,19 @@
       b.push({ label: 'Fertig', fn: function () { overlayEl.onClose = null; startSearch(); } });
       return b;
     }
-    var all = build();
-    var opts = { grid: true, rebuild: function () { return build(); } };
-    openMenu('Sender wählen', all, opts);
+    openMenu('Sender wählen', build(), { grid: true, rebuild: build });
     overlayEl.onClose = function () { startSearch(); };
-  };
+  }
+  function filterButtons() {
+    return [
+      { label: 'Sender: ' + (filter.channels.join(', ') || 'Alle'), fn: openChannels },
+      { label: 'Länge: ' + LENGTHS[filter.len].label, keepOpen: true, fn: function () { filter.len = (filter.len + 1) % LENGTHS.length; startSearch(); } },
+      { label: filter.sort === 'desc' ? 'Neueste zuerst' : 'Älteste zuerst', keepOpen: true, fn: function () { filter.sort = filter.sort === 'desc' ? 'asc' : 'desc'; startSearch(); } },
+      { label: 'Filter zurücksetzen', keepOpen: true, fn: function () { filter.channels = []; filter.len = 0; filter.sort = 'desc'; startSearch(); } },
+      { label: 'Fertig', fn: function () {} }
+    ];
+  }
+  $('bFilter').onclick = function () { openMenu('Filter', filterButtons(), { rebuild: filterButtons }); };
   // Recent searches: dropdown of the search bar; an entry keeps the text and all filters. Holding it offers to delete it.
   function sameFilter(a, b) {
     return JSON.stringify([a.query, a.channels, a.len, a.sort]) === JSON.stringify([b.query, b.channels, b.len, b.sort]);
@@ -850,10 +862,6 @@
   $('bView').onclick = function () {
     viewMode = viewMode === 'list' ? 'tiles' : viewMode === 'tiles' ? 'rows' : 'list'; save('view', viewMode); render(false);
     $('bView').focus();
-  };
-  $('bReset').onclick = function () {
-    filter = { query: DEFAULT_FILTER.query, channels: [], len: 0, sort: 'desc' };
-    qEl.value = ''; startSearch();
   };
   moreEl.onclick = function () { fetchMore(false); };
 
@@ -931,13 +939,13 @@
   window.onGreen = function () {
     var el = document.activeElement;
     var it = el && el.itemData;
-    if (!it) { statusEl.textContent = 'Grüne Taste: erst eine Sendung in der Liste auswählen.'; return; }
+    if (!it) { setStatus('Grüne Taste: erst eine Sendung in der Liste auswählen.'); return; }
     if (it.live) { toggleLiveFav(it); render(true); return; }
     if (isFav(it)) favs = favs.filter(function (f) { return f.id !== it.id; });
     else favs.unshift(it);
     save('favs', favs);
     render(true);
-    statusEl.textContent = (isFav(it) ? '★ Zu Favoriten hinzugefügt: ' : 'Aus Favoriten entfernt: ') + it.title;
+    setStatus((isFav(it) ? '★ Zu Favoriten hinzugefügt: ' : 'Aus Favoriten entfernt: ') + it.title);
   };
 
   // red remote key: open the live TV list from anywhere in the main menu
