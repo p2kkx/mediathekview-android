@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
         webView.setFocusable(true);
         webView.requestFocus();
         webView.loadUrl("file:///android_asset/index.html");
+        if (savedInstanceState == null) Updater.check(this);
     }
 
     @Override

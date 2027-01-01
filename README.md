@@ -18,6 +18,9 @@ Install over Wi-Fi: `adb connect <ip>:<port>` (wireless debugging, port from the
 
 Debug builds use the application id suffix `.dev`, so they never touch the real app's data (PIN, timer, favorites).
 
+## Updates
+On start the app looks for a newer GitHub release, shows its notes and installs it after you confirm.
+
 ## Cast to the TV
 The cast button in the player first looks for the TV app `mediathekview-tv` (open on the TV, same network; paired once
 with a code). The TV's kids timer stays in force. If no such TV answers, Google Cast is offered; it does not know the
