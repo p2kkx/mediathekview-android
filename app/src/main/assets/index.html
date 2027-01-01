@@ -86,6 +86,10 @@
   .lg.big { position:absolute; inset:0; border-radius:0; padding:10px 26px 26px; z-index:1; }
   .tile:not(.hasimg) .lg.sm, .irow .pic:not(.hasimg) .lg.sm, .tile.hasimg .lg.big, .irow .pic.hasimg .lg.big { display:none; }
 
+  .lg.fallback { padding:22px 26px 28px; }
+  .irow .pic .lg.fallback { padding:12px 16px; }
+  .tile.noimg:not(.hasimg) .cap { z-index:2; padding:5px 8px; background:rgba(0,0,0,.82); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
   /* image list */
   .irow { display:flex; align-items:flex-start; gap:12px; width:100%; padding:10px 0; text-align:left; border-radius:0; background:transparent; }
   .irow .pic { position:relative; flex:none; width:136px; overflow:hidden; border-radius:10px; background:var(--surface); }
@@ -472,10 +476,19 @@
   // ---- preview images (tile view): the app finds them on the broadcaster pages ----
   var thumbMem = {};         // id -> url ('' = none found this session)
   var thumbQueue = [], thumbBusy = 0;
+  // no preview image: the channel logo instead of an empty box
+  function noImage(tile) {
+    tile.classList.add('noimg');
+    var it = tile.itemData || (tile.parentNode && tile.parentNode.itemData);
+    if (it && !it.live && !tile.querySelector('.lg')) {
+      tile.appendChild(logoPlate({ channel: it.channel, logo: LOGOS[String(it.channel).toLowerCase()] }, 'big fallback'));
+    }
+    return it;
+  }
   function showThumb(tile, img, url) {
-    if (!url) { tile.classList.add('noimg'); return; }
+    if (!url) { noImage(tile); return; }
     img.onload = function () { tile.classList.add('hasimg'); };
-    img.onerror = function () { tile.classList.add('noimg'); };
+    img.onerror = function () { noImage(tile); };
     img.src = url;
   }
   function loadThumb(it, tile, img) {
