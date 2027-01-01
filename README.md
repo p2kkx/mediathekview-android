@@ -36,6 +36,7 @@ the phone's timer runs.
 - "Alle abspielen" is the bar at the bottom. Videos play in HD where available.
 - Player: landscape; the controls hide after a few seconds. Live streams: skip-back goes to the start of the shown
   programme and, pressed again, to the one before it.
+- Player: the pin button pins the app to the screen (Android screen pinning); tapping it again unpins it.
 - Tapping a search result (or favorite) plays only that one. The autoplay button in the player (remembered) lets it
   continue with the next entries of that list (up to 100).
 

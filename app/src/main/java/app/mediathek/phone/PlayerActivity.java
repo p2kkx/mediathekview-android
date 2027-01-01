@@ -52,7 +52,7 @@ public class PlayerActivity extends Activity {
     private boolean timerActive, finishAtEnd, exhausted, warned;
     private int finishingIndex = -1;
     private long lastTick;
-    private Button closeButton, timerButton, lastEpisodeButton, favoriteButton, subsButton, autoplayButton, castButton;
+    private Button closeButton, timerButton, lastEpisodeButton, favoriteButton, subsButton, autoplayButton, castButton, pinButton;
     private boolean single;      // started from one entry of a list: stop after it unless autoplay is on
     private boolean autoplay;    // remembered in prefs "player"
     /** One show of the live program (epoch milliseconds). */
@@ -313,6 +313,21 @@ public class PlayerActivity extends Activity {
         tint(timerButton, st.active);
         timerButton.setEnabled(!st.locked);
         lastEpisodeButton.setEnabled(!(exhausted && finishAtEnd));
+        describe(pinButton, isPinned() ? "App lösen" : "App anpinnen");
+        tint(pinButton, isPinned());
+    }
+
+    private boolean isPinned() {
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (android.os.Build.VERSION.SDK_INT < 23) return am.isInLockTaskMode();
+        return am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE;
+    }
+
+    /** Android screen pinning; the system asks for confirmation, so the icon follows on the next focus change. */
+    private void togglePin() {
+        if (isPinned()) stopLockTask();
+        else startLockTask();
+        updateButtons();
     }
 
     /** Label for screen readers and, on Android 8+, the tooltip shown when holding the button. */
@@ -496,6 +511,7 @@ public class PlayerActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {   // also runs after dialogs, which bring the bars back
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) return;
+        updateButtons();
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -516,8 +532,9 @@ public class PlayerActivity extends Activity {
         autoplayButton.setVisibility(View.GONE);
         updateSubsButton();
         castButton = controlButton(R.drawable.ic_cast, "Auf dem Fernseher abspielen", this::castToTv);
+        pinButton = controlButton(R.drawable.ic_pin, "App anpinnen", this::togglePin);
         int at = bar.indexOfChild(gear);
-        for (Button b : new Button[] {castButton, autoplayButton, subsButton, favoriteButton, timerButton, lastEpisodeButton}) {
+        for (Button b : new Button[] {castButton, autoplayButton, subsButton, favoriteButton, timerButton, lastEpisodeButton, pinButton}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.gravity = Gravity.CENTER_VERTICAL;
