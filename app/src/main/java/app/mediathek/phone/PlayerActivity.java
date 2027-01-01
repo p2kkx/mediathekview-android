@@ -52,7 +52,7 @@ public class PlayerActivity extends Activity {
     private boolean timerActive, finishAtEnd, exhausted, warned;
     private int finishingIndex = -1;
     private long lastTick;
-    private Button timerButton, lastEpisodeButton, favoriteButton, subsButton, autoplayButton;
+    private Button closeButton, timerButton, lastEpisodeButton, favoriteButton, subsButton, autoplayButton;
     private boolean single;      // started from one entry of a list: stop after it unless autoplay is on
     private boolean autoplay;    // remembered in prefs "player"
     /** One show of the live program (epoch milliseconds). */
@@ -456,6 +456,29 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    /** Top right, shown and hidden together with the player controls. */
+    private void addCloseButton() {
+        final float d = getResources().getDisplayMetrics().density;
+        closeButton = controlButton(R.drawable.ic_close, "Schließen", this::finish);
+        int size = (int) (48 * d);
+        closeButton.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
+        closeButton.setVisibility(View.GONE);
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.END);
+        lp.setMargins(0, (int) (16 * d), (int) (16 * d), 0);
+        view.getOverlayFrameLayout().addView(closeButton, lp);
+    }
+
+    /** No status bar and no navigation bar over the video; a swipe from the edge shows them briefly. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {   // also runs after dialogs, which bring the bars back
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) return;
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
     /** Adds our two buttons to the controller bar, left of the settings gear. */
     private void addControlButtons() {
         View gear = view.findViewById(androidx.media3.ui.R.id.exo_settings);
@@ -547,6 +570,7 @@ public class PlayerActivity extends Activity {
         view.setControllerVisibilityListener(new PlayerView.ControllerVisibilityListener() {
             @Override
             public void onVisibilityChanged(int visibility) {
+                if (closeButton != null) closeButton.setVisibility(visibility);
                 if (infoView != null) {
                     if (visibility == View.VISIBLE) updateInfo(); else infoView.setVisibility(View.GONE);
                 }
@@ -559,6 +583,7 @@ public class PlayerActivity extends Activity {
         highlightControls();
         addControlButtons();
         buildInfoView();
+        addCloseButton();
         setContentView(view);
         view.requestFocus();
     }
