@@ -20,10 +20,9 @@ Debug builds use the application id suffix `.dev`, so they never touch the real 
 
 ## Cast to the TV
 The cast button in the player first looks for the TV app `mediathekview-tv` (open on the TV, same network; paired once
-with a code). The TV's kids timer stays in force. If no such TV answers, Google Cast is offered (needs Play services);
-it does not know the TV's kids timer. Casting is off while the phone's timer runs.
-
-Google Cast uses the proprietary `play-services-cast-framework` library.
+with a code). The TV's kids timer stays in force. If no such TV answers, Google Cast is offered; it does not know the
+TV's kids timer. The app speaks the Cast protocol itself, so no Google Play services are needed. Casting is off while
+the phone's timer runs.
 
 ## Touch
 - Tap plays; holding an entry for half a second opens its menu (favorite, playlist, ...).

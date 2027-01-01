@@ -472,6 +472,7 @@ public class PlayerActivity extends Activity {
             request.put("start", player.getCurrentMediaItemIndex());
             request.put("pos", player.isCurrentMediaItemLive() ? 0 : player.getCurrentPosition());
             request.put("single", single && !autoplay);
+            request.put("live", player.isCurrentMediaItemLive());
         } catch (org.json.JSONException e) {
             return;   // only thrown for NaN numbers
         }

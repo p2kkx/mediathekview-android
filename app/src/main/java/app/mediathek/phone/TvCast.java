@@ -41,15 +41,23 @@ final class TvCast {
         new TvCast(activity, request, done).search();
     }
 
-    private void search() {
-        toast("Suche Fernseher …");
+    private interface OnFound {
+        void found(NsdManager nsd, List<NsdServiceInfo> devices);
+    }
+
+    private interface OnResolved {
+        void resolved(NsdServiceInfo device);
+    }
+
+    /** Collects the devices of one service type for a few seconds. */
+    private void discover(String type, OnFound then) {
         final NsdManager nsd = (NsdManager) activity.getApplicationContext().getSystemService(Context.NSD_SERVICE);
         final List<NsdServiceInfo> found = new ArrayList<>();
         final NsdManager.DiscoveryListener listener = new NsdManager.DiscoveryListener() {
-            @Override public void onDiscoveryStarted(String type) { }
-            @Override public void onDiscoveryStopped(String type) { }
-            @Override public void onStartDiscoveryFailed(String type, int error) { }
-            @Override public void onStopDiscoveryFailed(String type, int error) { }
+            @Override public void onDiscoveryStarted(String t) { }
+            @Override public void onDiscoveryStopped(String t) { }
+            @Override public void onStartDiscoveryFailed(String t, int error) { }
+            @Override public void onStopDiscoveryFailed(String t, int error) { }
             @Override public void onServiceLost(NsdServiceInfo info) { }
             @Override public void onServiceFound(NsdServiceInfo info) {
                 handler.post(() -> {   // one TV can be reported once per network interface
@@ -58,32 +66,47 @@ final class TvCast {
                 });
             }
         };
-        nsd.discoverServices("_mediathek._tcp.", NsdManager.PROTOCOL_DNS_SD, listener);
+        nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener);
         handler.postDelayed(() -> {
             try {
                 nsd.stopServiceDiscovery(listener);
             } catch (IllegalArgumentException ignored) {
                 // discovery never started
             }
-            if (gone()) return;
-            if (found.isEmpty()) googleCast();
-            else if (found.size() == 1) resolve(nsd, found.get(0));
-            else {
-                String[] names = new String[found.size()];
-                for (int i = 0; i < names.length; i++) names[i] = found.get(i).getServiceName();
-                new AlertDialog.Builder(activity).setTitle("Auf welchem Fernseher?")
-                        .setItems(names, (d, w) -> resolve(nsd, found.get(w))).show();
-            }
+            if (!gone()) then.found(nsd, found);
         }, SEARCH_MS);
     }
 
-    private void resolve(NsdManager nsd, NsdServiceInfo info) {
+    private void search() {
+        toast("Suche Fernseher …");
+        discover("_mediathek._tcp.", (nsd, found) -> {
+            if (found.isEmpty()) googleCast();
+            else if (found.size() == 1) resolve(nsd, found.get(0), tv -> send(tv, null));
+            else choose("Auf welchem Fernseher?", nsd, found, tv -> send(tv, null));
+        });
+    }
+
+    private void choose(String title, NsdManager nsd, List<NsdServiceInfo> devices, OnResolved then) {
+        String[] names = new String[devices.size()];
+        // Cast devices announce "Model-Name-<32 hex digits>"
+        for (int i = 0; i < names.length; i++) {
+            names[i] = devices.get(i).getServiceName().replaceAll("-[0-9a-f]{32}$", "").replace('-', ' ');
+        }
+        new AlertDialog.Builder(activity).setTitle(title)
+                .setItems(names, (d, w) -> resolve(nsd, devices.get(w), then))
+                .setNegativeButton("Abbrechen", null)
+                .show();
+    }
+
+    private void resolve(NsdManager nsd, NsdServiceInfo info, OnResolved then) {
         nsd.resolveService(info, new NsdManager.ResolveListener() {
             @Override public void onResolveFailed(NsdServiceInfo i, int error) {
-                handler.post(TvCast.this::googleCast);
+                handler.post(() -> toast("Der Fernseher ist nicht erreichbar."));
             }
             @Override public void onServiceResolved(NsdServiceInfo i) {
-                handler.post(() -> send(i, null));
+                handler.post(() -> {
+                    if (!gone()) then.resolved(i);
+                });
             }
         });
     }
@@ -139,8 +162,33 @@ final class TvCast {
                 .show();
     }
 
+    /** Fallback for TVs without our app open: Google Cast, spoken by CastV2 itself. */
     private void googleCast() {
-        if (!gone()) GoogleCast.start(activity, request, done);
+        if (gone()) return;
+        discover("_googlecast._tcp.", (nsd, found) -> {
+            if (found.isEmpty()) toast("Kein Fernseher gefunden.");
+            else choose("Mit Google Cast abspielen auf", nsd, found, this::playOnCast);
+        });
+    }
+
+    private void playOnCast(NsdServiceInfo device) {
+        toast("Verbinde …");
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                ok = CastV2.play(device.getHost().getHostAddress(), device.getPort(), request);
+            } catch (Exception ignored) {
+                // device gone or speaking something else: reported below
+            }
+            final boolean playing = ok;
+            handler.post(() -> {
+                if (gone()) return;
+                if (playing) {
+                    toast("Läuft jetzt auf dem Fernseher");
+                    done.run();
+                } else toast("Der Fernseher konnte das Video nicht abspielen.");
+            });
+        }).start();
     }
 
     private boolean gone() {
