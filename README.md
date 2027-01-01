@@ -4,6 +4,8 @@
 > Linux ([source](https://github.com/mediathekview/MediathekView)). The search uses
 > [MediathekViewWeb](https://github.com/mediathekview/mediathekviewweb). This is an independent, unofficial client.
 
+**[Download the latest APK](https://github.com/p2kkx/mediathekview-android/releases/latest/download/mediathekview-smartphone-release.apk)**
+
 Android phone version of the MediathekView TV app (sibling project `mediathekview-tv`): it searches the
 existing mediathekviewweb.de server and plays the streams with ExoPlayer. The UI is a bundled web page
 (German), tuned for touch; search and playback go through a native bridge.
@@ -18,9 +20,9 @@ Debug builds use the application id suffix `.dev`, so they never touch the real 
 
 ## Touch
 - Tap plays; holding an entry for half a second opens its menu (favorite, playlist, ...).
-- Icons next to the title: live TV, favorites, playlist, view (list, tiles, image list). Tapping the active icon
-  (or the title) leads back to the search.
-- Search row: recent searches (arrow inside the field), search, filter (channels, length, sort, reset).
+- Bottom navigation: search, live TV, favorites, playlist. The view button (list, tiles, image list) sits next to the title
+  or the search field; "play all" sits above the navigation and plays what the tab shows.
+- Search field: recent searches (arrow inside), search button, and next to it the filter (channels, length, sort, reset).
 - Holding an entry also offers "Herunterladen" (video files only, not HLS streams); saved to Downloads.
 - "Alle abspielen" is the bar at the bottom. Videos play in HD where available.
 - Player: landscape; the controls hide after a few seconds. Live streams: skip-back goes to the start of the shown

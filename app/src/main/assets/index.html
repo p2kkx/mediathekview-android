@@ -895,7 +895,8 @@
     }
     openMenu(title, build(), opts);
   };
-  $('bAll').onclick = playAll;
+  // plays what the tab shows: the search (up to PLAY_ALL_MAX), the favorites or the playlist
+  $('bAll').onclick = function () { if (tab === 'favs') playItems(favs, 0); else if (tab === 'playlist') playItems(playlist, 0); else playAll(); };
   $('bView').onclick = function () {
     viewMode = viewMode === 'list' ? 'tiles' : viewMode === 'tiles' ? 'rows' : 'list'; save('view', viewMode); render(false);
     $('bView').focus();
