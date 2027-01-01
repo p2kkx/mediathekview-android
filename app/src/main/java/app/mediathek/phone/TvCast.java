@@ -82,17 +82,28 @@ final class TvCast {
         discover("_mediathek._tcp.", (nsd, found) -> {
             if (found.isEmpty()) googleCast();
             else if (found.size() == 1) resolve(nsd, found.get(0), tv -> send(tv, null));
-            else choose("Auf welchem Fernseher?", nsd, found, tv -> send(tv, null));
+            else choose("Auf welchem Fernseher?", null, nsd, found, tv -> send(tv, null));
         });
     }
 
-    private void choose(String title, NsdManager nsd, List<NsdServiceInfo> devices, OnResolved then) {
+    private void choose(String title, String hint, NsdManager nsd, List<NsdServiceInfo> devices, OnResolved then) {
         String[] names = new String[devices.size()];
         // Cast devices announce "Model-Name-<32 hex digits>"
         for (int i = 0; i < names.length; i++) {
             names[i] = devices.get(i).getServiceName().replaceAll("-[0-9a-f]{32}$", "").replace('-', ' ');
         }
-        new AlertDialog.Builder(activity).setTitle(title)
+        // a dialog cannot have both a message and a list, so the hint is part of the title view
+        android.widget.TextView head = new android.widget.TextView(activity);
+        head.setText(title);
+        head.setTextSize(20);
+        if (hint != null) {
+            android.text.SpannableString text = new android.text.SpannableString(title + "\n" + hint);
+            text.setSpan(new android.text.style.RelativeSizeSpan(0.7f), title.length(), text.length(), 0);
+            head.setText(text);
+        }
+        int pad = (int) (24 * activity.getResources().getDisplayMetrics().density);
+        head.setPadding(pad, pad * 3 / 4, pad, pad / 4);
+        new AlertDialog.Builder(activity).setCustomTitle(head)
                 .setItems(names, (d, w) -> resolve(nsd, devices.get(w), then))
                 .setNegativeButton("Abbrechen", null)
                 .show();
@@ -153,13 +164,18 @@ final class TvCast {
     private void askCode(NsdServiceInfo tv, boolean wrong) {
         final EditText in = new EditText(activity);
         in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        new AlertDialog.Builder(activity)
+        // the player is landscape only; typing the code may also happen in portrait
+        final int landscape = activity.getRequestedOrientation();
+        activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle(wrong ? "Falscher Code" : "Fernseher koppeln")
                 .setMessage("Gib den Code ein, den der Fernseher anzeigt.")
                 .setView(in)
                 .setPositiveButton("Koppeln", (d, w) -> send(tv, in.getText().toString().trim()))
                 .setNegativeButton("Abbrechen", null)
-                .show();
+                .create();
+        dialog.setOnDismissListener(d -> activity.setRequestedOrientation(landscape));
+        dialog.show();
     }
 
     /** Fallback for TVs without our app open: Google Cast, spoken by CastV2 itself. */
@@ -167,7 +183,9 @@ final class TvCast {
         if (gone()) return;
         discover("_googlecast._tcp.", (nsd, found) -> {
             if (found.isEmpty()) toast("Kein Fernseher gefunden.");
-            else choose("Mit Google Cast abspielen auf", nsd, found, this::playOnCast);
+            else choose("Mit Google Cast abspielen auf", "Tipp: Öffne vorher die MediathekView-App auf dem Fernseher. "
+                    + "Dann übernimmt sie die Wiedergabe, mit allen Einstellungen einschließlich Kinder-Timer.",
+                    nsd, found, this::playOnCast);
         });
     }
 
