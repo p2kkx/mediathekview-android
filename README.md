@@ -18,6 +18,13 @@ Install over Wi-Fi: `adb connect <ip>:<port>` (wireless debugging, port from the
 
 Debug builds use the application id suffix `.dev`, so they never touch the real app's data (PIN, timer, favorites).
 
+## Cast to the TV
+The cast button in the player first looks for the TV app `mediathekview-tv` (open on the TV, same network; paired once
+with a code). The TV's kids timer stays in force. If no such TV answers, Google Cast is offered (needs Play services);
+it does not know the TV's kids timer. Casting is off while the phone's timer runs.
+
+Google Cast uses the proprietary `play-services-cast-framework` library.
+
 ## Touch
 - Tap plays; holding an entry for half a second opens its menu (favorite, playlist, ...).
 - Bottom navigation: search, live TV, favorites, playlist. The view button (list, tiles, image list) sits next to the title

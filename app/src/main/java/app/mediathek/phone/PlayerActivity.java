@@ -52,7 +52,7 @@ public class PlayerActivity extends Activity {
     private boolean timerActive, finishAtEnd, exhausted, warned;
     private int finishingIndex = -1;
     private long lastTick;
-    private Button closeButton, timerButton, lastEpisodeButton, favoriteButton, subsButton, autoplayButton;
+    private Button closeButton, timerButton, lastEpisodeButton, favoriteButton, subsButton, autoplayButton, castButton;
     private boolean single;      // started from one entry of a list: stop after it unless autoplay is on
     private boolean autoplay;    // remembered in prefs "player"
     /** One show of the live program (epoch milliseconds). */
@@ -456,6 +456,28 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    private void castToTv() {
+        if (player == null) return;
+        TimerStore.Status st = timer.status();
+        if (st.active || st.locked || exhausted) {   // the TV would not count this phone's time
+            Toast.makeText(this, "Solange der Timer läuft, kann nicht auf den Fernseher übertragen werden.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        JSONObject request = new JSONObject();
+        try {
+            for (String key : new String[] {"urls", "titles", "ids", "items", "progs"}) {
+                String[] values = getIntent().getStringArrayExtra(key);
+                if (values != null) request.put(key, new JSONArray(java.util.Arrays.asList(values)));
+            }
+            request.put("start", player.getCurrentMediaItemIndex());
+            request.put("pos", player.isCurrentMediaItemLive() ? 0 : player.getCurrentPosition());
+            request.put("single", single && !autoplay);
+        } catch (org.json.JSONException e) {
+            return;   // only thrown for NaN numbers
+        }
+        TvCast.start(this, request, this::finish);
+    }
+
     /** Top right, shown and hidden together with the player controls. */
     private void addCloseButton() {
         final float d = getResources().getDisplayMetrics().density;
@@ -492,8 +514,9 @@ public class PlayerActivity extends Activity {
         autoplayButton = controlButton(R.drawable.ic_autoplay, "Autoplay", this::toggleAutoplay);
         autoplayButton.setVisibility(View.GONE);
         updateSubsButton();
+        castButton = controlButton(R.drawable.ic_cast, "Auf dem Fernseher abspielen", this::castToTv);
         int at = bar.indexOfChild(gear);
-        for (Button b : new Button[] {autoplayButton, subsButton, favoriteButton, timerButton, lastEpisodeButton}) {
+        for (Button b : new Button[] {castButton, autoplayButton, subsButton, favoriteButton, timerButton, lastEpisodeButton}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.gravity = Gravity.CENTER_VERTICAL;
